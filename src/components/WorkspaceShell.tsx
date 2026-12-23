@@ -1,0 +1,523 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Building2,
+  CreditCard,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  ReceiptText,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Truck,
+  Users,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useWorkspaceData } from '../hooks/useWorkspaceData';
+import { getTranslations } from '../lib/i18n';
+import { loadSampleWorkspace, updateUserProfile } from '../services/inventoryService';
+import {
+  SAAS_PLANS,
+  SUPER_ADMIN_EMAIL,
+  type AppView,
+  type LanguageCode,
+  type PlanTier,
+} from '../types/inventory';
+import { Toast, type ToastMessage } from './Toast';
+import { BillingView } from './views/BillingView';
+import { InventoryView } from './views/InventoryView';
+import { LedgerView } from './views/LedgerView';
+import { OverviewView } from './views/OverviewView';
+import { ProductsView } from './views/ProductsView';
+import { SalesView } from './views/SalesView';
+import { SettingsView } from './views/SettingsView';
+import { ShopsView } from './views/ShopsView';
+import { StaffView } from './views/StaffView';
+import { SuppliersView } from './views/SuppliersView';
+import { TransfersView } from './views/TransfersView';
+
+interface WorkspaceShellProps {
+  onOpenAdminPortal?: () => void;
+}
+
+export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
+  const { user, profile, authReady, logOut, refreshProfile } = useAuth();
+  const uid = user?.uid || null;
+  const {
+    shops,
+    products,
+    inventory,
+    movements,
+    transfers,
+    sales,
+    suppliers,
+    staffMembers,
+    loading,
+    streamError,
+  } = useWorkspaceData(authReady, uid);
+
+  const [view, setView] = useState<AppView>('overview');
+  const [selectedShopId, setSelectedShopId] = useState<string>('all');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [loadingSample, setLoadingSample] = useState(false);
+  const [openCreateShopSignal, setOpenCreateShopSignal] = useState(0);
+
+  const language: LanguageCode = profile?.language || 'en';
+  const currency = profile?.currency || 'BDT';
+  const planTier: PlanTier = (profile?.plan as PlanTier) || 'starter';
+  const shopLimit = profile?.shopLimit ?? SAAS_PLANS[planTier].shopLimit;
+  const isSuperAdmin =
+    Boolean(user?.emailVerified) &&
+    (user?.email || '').toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+  const isSuspended = !isSuperAdmin && profile?.accountStatus === 'suspended';
+  const t = useMemo(() => getTranslations(language), [language]);
+
+  const notify = (type: 'success' | 'error', text: string) => {
+    setToast({ id: Date.now(), type, text });
+  };
+
+  const navItems: Array<{ id: AppView; label: string; icon: typeof LayoutDashboard }> = [
+    { id: 'overview', label: t.nav.overview, icon: LayoutDashboard },
+    { id: 'shops', label: t.nav.shops, icon: Building2 },
+    { id: 'products', label: t.nav.products, icon: Package },
+    { id: 'inventory', label: t.nav.inventory, icon: SlidersHorizontal },
+    { id: 'transfers', label: t.nav.transfers, icon: ArrowLeftRight },
+    { id: 'sales', label: t.nav.sales, icon: ReceiptText },
+    { id: 'ledger', label: t.nav.ledger, icon: History },
+    { id: 'suppliers', label: t.nav.suppliers, icon: Truck },
+    { id: 'staff', label: t.nav.staff, icon: Users },
+    { id: 'billing', label: t.nav.billing, icon: CreditCard },
+    { id: 'settings', label: t.nav.settings, icon: Settings },
+  ];
+
+  const handleSelectView = (next: AppView) => {
+    setView(next);
+    setMobileOpen(false);
+  };
+
+  const handleShopChange = (nextShopId: string) => {
+    setSelectedShopId(nextShopId);
+    const scopedViews: AppView[] = ['overview', 'inventory', 'sales', 'ledger'];
+    if (nextShopId !== 'all' && !scopedViews.includes(view)) {
+      setView('overview');
+    }
+  };
+
+  const handleLoadSample = async () => {
+    if (!uid) return;
+    setLoadingSample(true);
+    try {
+      await loadSampleWorkspace(uid);
+      notify('success', 'Sample shops, products, and stock loaded.');
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : 'Failed to load sample data.');
+    } finally {
+      setLoadingSample(false);
+    }
+  };
+
+  const handleToggleLanguage = async (nextLang: LanguageCode) => {
+    if (!uid || !profile || nextLang === language) return;
+    refreshProfile({ language: nextLang });
+    try {
+      await updateUserProfile(uid, {
+        displayName: profile.displayName,
+        businessName: profile.businessName || '',
+        currency,
+        language: nextLang,
+      });
+    } catch {
+      // revert silently if write fails
+    }
+  };
+
+  const currentNavLabel = navItems.find((n) => n.id === view)?.label || t.nav.overview;
+  const activeShopName =
+    selectedShopId === 'all'
+      ? t.common.allShops
+      : shops.find((s) => s.id === selectedShopId)?.name || t.common.allShops;
+
+  const initials = (profile?.displayName || user?.displayName || 'SL')
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] text-[#111827] flex">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-[#111827]/40 lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-[#E5E7EB] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="h-16 px-5 border-b border-[#E5E7EB] flex items-center justify-between gap-2 shrink-0">
+          <span className="text-lg font-bold font-display tracking-tight text-[#111827] whitespace-nowrap shrink-0">
+            {t.brand}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation"
+            className="p-1.5 text-[#6B7280] hover:text-[#111827] lg:hidden"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectView(item.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-[#ECF5F0] text-[#0F5132]'
+                    : 'text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-[#E5E7EB] space-y-3 shrink-0">
+          {/* Language Switch */}
+          <div className="grid grid-cols-2 p-1 bg-[#F3F4F6] rounded-md">
+            <button
+              type="button"
+              onClick={() => handleToggleLanguage('en')}
+              className={`py-1 text-xs font-medium rounded transition-colors ${
+                language === 'en' ? 'bg-white text-[#111827]' : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleLanguage('bn')}
+              className={`py-1 text-xs font-medium rounded transition-colors ${
+                language === 'bn' ? 'bg-white text-[#111827]' : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              বাংলা
+            </button>
+          </div>
+
+          {isSuperAdmin && onOpenAdminPortal && (
+            <button
+              type="button"
+              onClick={onOpenAdminPortal}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-[#111827] hover:bg-[#1F2937] rounded-md transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#34D399]" />
+              {language === 'bn' ? 'সুপার অ্যাডমিন প্যানেল' : 'Admin Portal'}
+            </button>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {user?.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={profile?.displayName || 'User'}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-full object-cover border border-[#E5E7EB] shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-[#ECF5F0] text-[#0F5132] text-xs font-semibold flex items-center justify-center shrink-0">
+                  {initials}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#111827] truncate">
+                  {profile?.displayName || user?.displayName || 'Owner'}
+                </p>
+                <p className="text-[11px] text-[#6B7280] truncate">
+                  {profile?.businessName || 'Master workspace'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void logOut()}
+              aria-label={t.common.signOut}
+              title={t.common.signOut}
+              className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-md shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Contextual Workspace Header */}
+        <header className="h-16 bg-white border-b border-[#E5E7EB] px-4 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+              className="p-2 -ml-2 text-[#4B5563] hover:text-[#111827] lg:hidden shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm min-w-0">
+              <span className="text-[#6B7280] hidden sm:inline truncate">
+                {profile?.businessName || t.brand}
+              </span>
+              <span className="text-[#D1D5DB] hidden sm:inline" aria-hidden="true">
+                /
+              </span>
+              <span className="font-medium text-[#111827] truncate">{currentNavLabel}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <select
+              aria-label="Filter active shop"
+              value={selectedShopId}
+              onChange={(e) => handleShopChange(e.target.value)}
+              className={`px-3 py-1.5 text-xs sm:text-sm font-medium border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132] max-w-[180px] sm:max-w-[240px] ${
+                selectedShopId !== 'all'
+                  ? 'bg-[#ECF5F0] text-[#0F5132] border-[#0F5132]/40'
+                  : 'bg-[#F8F9FA] text-[#111827] border-[#D1D5DB]'
+              }`}
+            >
+              <option value="all">{t.common.allShops}</option>
+              {shops.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        </header>
+
+        {/* Viewport Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {streamError && (
+            <div
+              role="alert"
+              className="mb-6 px-4 py-3 bg-[#FEF2F2] border border-[#FECACA] rounded-md text-sm text-[#991B1B]"
+            >
+              {streamError}
+            </div>
+          )}
+          {loading ? (
+            <div className="space-y-6 animate-pulse">
+              <div className="h-8 w-48 bg-[#E5E7EB] rounded" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="h-24 bg-white border border-[#E5E7EB] rounded-lg" />
+                ))}
+              </div>
+              <div className="h-72 bg-white border border-[#E5E7EB] rounded-lg" />
+            </div>
+          ) : (
+            <>
+              {isSuspended && view !== 'billing' ? (
+                <div className="bg-white border border-[#FECACA] rounded-lg p-8 max-w-lg">
+                  <h2 className="text-lg font-semibold font-display text-[#991B1B]">
+                    {language === 'bn' ? 'অ্যাকাউন্ট সাময়িকভাবে স্থগিত' : 'Account temporarily suspended'}
+                  </h2>
+                  <p className="mt-2 text-sm text-[#4B5563]">
+                    {language === 'bn'
+                      ? 'আপনার সাবস্ক্রিপশন মেয়াদ শেষ বা অ্যাকাউন্ট স্থগিত করা হয়েছে। চালু করতে প্ল্যান ও বিলিং থেকে রিনিউ রিকোয়েস্ট পাঠান।'
+                      : 'Your workspace is currently paused. Please submit a renewal or upgrade request in Plans & Billing to reactivate access.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setView('billing')}
+                    className="mt-5 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26]"
+                  >
+                    {t.nav.billing}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {view === 'overview' && (
+                    <OverviewView
+                      shops={shops}
+                      products={products}
+                      inventory={inventory}
+                      movements={movements}
+                      sales={sales}
+                      transfers={transfers}
+                      staffMembers={staffMembers}
+                      suppliers={suppliers}
+                      businessName={profile?.businessName}
+                      planTier={planTier}
+                      shopLimit={isSuperAdmin ? 999 : shopLimit}
+                      selectedShopId={selectedShopId}
+                      currency={currency}
+                      language={language}
+                      t={t}
+                      loadingSample={loadingSample}
+                      onLoadSample={handleLoadSample}
+                      onNavigate={handleSelectView}
+                      onSelectShop={handleShopChange}
+                      onOpenNewShop={() => {
+                        setOpenCreateShopSignal((c) => c + 1);
+                        setView('shops');
+                      }}
+                    />
+                  )}
+
+                  {view === 'shops' && uid && (
+                    <ShopsView
+                      uid={uid}
+                      shops={shops}
+                      inventory={inventory}
+                      products={products}
+                      currency={currency}
+                      t={t}
+                      openCreateSignal={openCreateShopSignal}
+                      shopLimit={isSuperAdmin ? 999 : shopLimit}
+                      onUpgrade={() => setView('billing')}
+                      onEnterShop={(id) => {
+                        setSelectedShopId(id);
+                        setView('overview');
+                      }}
+                      onSelectShopForStock={(id) => {
+                        setSelectedShopId(id);
+                        setView('inventory');
+                      }}
+                      onNotify={notify}
+                    />
+                  )}
+
+              {view === 'products' && uid && (
+                <ProductsView
+                  uid={uid}
+                  products={products}
+                  inventory={inventory}
+                  suppliers={suppliers}
+                  currency={currency}
+                  t={t}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'inventory' && uid && (
+                <InventoryView
+                  uid={uid}
+                  shops={shops}
+                  products={products}
+                  inventory={inventory}
+                  selectedShopId={selectedShopId}
+                  t={t}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'transfers' && uid && (
+                <TransfersView
+                  uid={uid}
+                  shops={shops}
+                  products={products}
+                  inventory={inventory}
+                  transfers={transfers}
+                  language={language}
+                  t={t}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'sales' && uid && (
+                <SalesView
+                  uid={uid}
+                  shops={shops}
+                  products={products}
+                  inventory={inventory}
+                  sales={sales}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  businessName={profile?.businessName || activeShopName}
+                  t={t}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'ledger' && (
+                <LedgerView
+                  shops={shops}
+                  products={products}
+                  movements={movements}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  t={t}
+                />
+              )}
+
+              {view === 'suppliers' && uid && (
+                <SuppliersView uid={uid} suppliers={suppliers} t={t} onNotify={notify} />
+              )}
+
+              {view === 'staff' && uid && (
+                <StaffView
+                  uid={uid}
+                  userEmail={user?.email || null}
+                  businessName={profile?.businessName || t.brand}
+                  shops={shops}
+                  staffMembers={staffMembers}
+                  language={language}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'billing' && uid && profile && (
+                <BillingView
+                  uid={uid}
+                  profile={profile}
+                  shopsCount={shops.length}
+                  language={language}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'settings' && uid && profile && (
+                <SettingsView
+                  uid={uid}
+                  email={user?.email || null}
+                  profile={profile}
+                  t={t}
+                  onUpdated={refreshProfile}
+                  onNotify={notify}
+                />
+              )}
+                </>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
+    </div>
+  );
+}

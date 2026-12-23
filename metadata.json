@@ -1,0 +1,6 @@
+{
+  "name": "StockLedger — Master Multi-Shop Inventory",
+  "description": "Centralized multi-shop inventory management system for tracking branches, products, stock levels, inter-shop transfers, sales, and suppliers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
