@@ -36,19 +36,19 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-[#E5E7EB] rounded-lg p-8">
+        <div className="min-h-screen relative flex items-center justify-center p-6">
+          <div className="max-w-md w-full glass-panel-strong glass-enter rounded-2xl p-8">
             <div className="flex items-center gap-3 text-[#B91C1C] mb-3">
               <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h2 className="text-lg font-semibold font-display text-[#111827]">Something went wrong</h2>
+              <h2 className="text-lg font-semibold font-display text-[#0F172A]">Something went wrong</h2>
             </div>
-            <p className="text-sm text-[#4B5563] mb-6 leading-relaxed break-words">
+            <p className="text-sm text-[#334155] mb-6 leading-relaxed break-words">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] transition-colors whitespace-nowrap shrink-0"
+              className="glass-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-4 h-4" />
               Reload application

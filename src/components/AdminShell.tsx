@@ -37,6 +37,7 @@ import {
   type StaffRole,
   type UserProfile,
 } from '../types/inventory';
+import { GlassBackdrop } from './GlassBackdrop';
 import { Modal } from './Modal';
 import { Toast, type ToastMessage } from './Toast';
 
@@ -287,21 +288,23 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
   const detailStaff = detailClient ? staffByOwner.get(detailClient.id) || [] : [];
 
   return (
-    <div className="min-h-screen bg-[#F3F4F6] text-[#111827] flex">
+    <div className="min-h-screen relative text-white flex">
+      <GlassBackdrop variant="dark" />
+
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#111827]/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/55 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Standalone Dark Admin Sidebar */}
+      {/* Standalone Smoked Glass Admin Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#111827] text-white flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 glass-dark-panel text-white flex flex-col transition-transform duration-200 lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] lg:ml-3 lg:my-3 lg:rounded-2xl lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <div className="h-16 px-5 border-b border-white/12 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <ShieldCheck className="w-5 h-5 text-[#34D399] shrink-0" />
             <span className="text-base font-bold font-display tracking-tight truncate">
@@ -394,21 +397,21 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 bg-white border-b border-[#E5E7EB] px-4 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-30">
+      <div className="flex-1 min-w-0 flex flex-col glass-3d-stage">
+        <header className="sticky top-0 lg:top-3 z-30 mx-3 sm:mx-4 lg:mx-6 mt-3 h-14 sm:h-16 glass-dark-panel rounded-2xl px-4 lg:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="p-2 -ml-2 text-[#4B5563] hover:text-[#111827] lg:hidden shrink-0"
+              className="p-2 -ml-2 text-white/80 hover:text-white lg:hidden shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-[#6B7280] hidden sm:inline">StockLedger</span>
-              <span className="text-[#D1D5DB] hidden sm:inline">/</span>
-              <span className="font-semibold text-[#111827] truncate">{currentLabel}</span>
+              <span className="text-white/60 hidden sm:inline">StockLedger</span>
+              <span className="text-white/30 hidden sm:inline">/</span>
+              <span className="font-semibold text-white truncate">{currentLabel}</span>
             </div>
           </div>
 
@@ -416,77 +419,77 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
             type="button"
             onClick={() => void loadAll()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-[#111827] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-white bg-white/10 border border-white/20 rounded-xl hover:bg-white/20 disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             {bn ? 'রিফ্রেশ' : 'Refresh'}
           </button>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 max-w-[1440px] w-full mx-auto space-y-6">
           {/* OVERVIEW */}
           {tab === 'overview' && (
             <>
-              <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-[#E5E7EB] rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]">
-                <div className="p-5">
-                  <p className="text-xs text-[#6B7280]">{bn ? 'মোট ক্লায়েন্ট' : 'Total clients'}</p>
-                  <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#111827]">
+              <div className="grid grid-cols-2 lg:grid-cols-4 glass-admin-card glass-enter rounded-2xl overflow-hidden">
+                <div className="p-5 border-b lg:border-b-0 border-white/10">
+                  <p className="text-xs text-white/65">{bn ? 'মোট ক্লায়েন্ট' : 'Total clients'}</p>
+                  <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#6EE7B7]">
                     {clients.length}
                   </p>
-                  <p className="mt-1 text-xs text-[#6B7280]">
+                  <p className="mt-1 text-xs text-white/60">
                     {stats.activeClients} {bn ? 'সক্রিয়' : 'active'} · {stats.suspendedClients}{' '}
                     {bn ? 'বন্ধ' : 'suspended'}
                   </p>
                 </div>
-                <div className="p-5 border-l border-[#E5E7EB] lg:border-l-0">
-                  <p className="text-xs text-[#6B7280]">{bn ? 'মোট দোকান' : 'Total shops'}</p>
-                  <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#111827]">
+                <div className="p-5 border-b lg:border-b-0 border-l border-white/10">
+                  <p className="text-xs text-white/65">{bn ? 'মোট দোকান' : 'Total shops'}</p>
+                  <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#7DD3FC]">
                     {allShops.length}
                   </p>
-                  <p className="mt-1 text-xs text-[#6B7280]">
+                  <p className="mt-1 text-xs text-white/60">
                     {stats.retailShops}R · {stats.warehouseShops}W · {stats.onlineShops}O
                   </p>
                 </div>
-                <div className="p-5">
-                  <p className="text-xs text-[#6B7280]">{bn ? 'মোট এমপ্লয়ি' : 'Total employees'}</p>
-                  <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#111827]">
+                <div className="p-5 lg:border-l border-white/10">
+                  <p className="text-xs text-white/65">{bn ? 'মোট এমপ্লয়ি' : 'Total employees'}</p>
+                  <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#A5B4FC]">
                     {allStaff.length}
                   </p>
-                  <p className="mt-1 text-xs text-[#6B7280]">
+                  <p className="mt-1 text-xs text-white/60">
                     {stats.managers} {bn ? 'ম্যানেজার' : 'mgr'} · {stats.cashiers}{' '}
                     {bn ? 'ক্যাশিয়ার' : 'cashier'}
                   </p>
                 </div>
-                <div className="p-5 border-l border-[#E5E7EB] lg:border-l-0">
-                  <p className="text-xs text-[#6B7280]">{bn ? 'পেন্ডিং রিকোয়েস্ট' : 'Pending upgrades'}</p>
+                <div className="p-5 border-l border-white/10">
+                  <p className="text-xs text-white/65">{bn ? 'পেন্ডিং রিকোয়েস্ট' : 'Pending upgrades'}</p>
                   <p
                     className={`mt-1.5 text-2xl font-semibold font-mono tabular-nums ${
-                      stats.pendingReqs > 0 ? 'text-[#B45309]' : 'text-[#0F5132]'
+                      stats.pendingReqs > 0 ? 'text-[#FCD34D]' : 'text-[#6EE7B7]'
                     }`}
                   >
                     {stats.pendingReqs}
                   </p>
-                  <p className="mt-1 text-xs text-[#6B7280]">
+                  <p className="mt-1 text-xs text-white/60">
                     {stats.paidClients} {bn ? 'পেইড ক্লায়েন্ট' : 'paid plans'}
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between">
-                    <h2 className="text-sm font-semibold font-display text-[#111827]">
+                <div className="glass-admin-card glass-3d-card glass-enter rounded-2xl overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-white/12 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold font-display text-white">
                       {bn ? 'দোকানের ধরন' : 'Shop breakdown'}
                     </h2>
                     <button
                       type="button"
                       onClick={() => selectTab('shops')}
-                      className="text-xs font-medium text-[#0F5132] hover:underline"
+                      className="text-xs font-medium text-[#6EE7B7] hover:underline"
                     >
                       {bn ? 'সব দেখুন' : 'View all'}
                     </button>
                   </div>
-                  <div className="divide-y divide-[#E5E7EB]">
+                  <div className="divide-y divide-white/10">
                     {(
                       [
                         ['retail', stats.retailShops],
@@ -495,8 +498,8 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                       ] as const
                     ).map(([type, count]) => (
                       <div key={type} className="px-5 py-3.5 flex items-center justify-between text-sm">
-                        <span className="text-[#111827]">{shopTypeLabel(type)}</span>
-                        <span className="font-mono font-semibold tabular-nums text-[#111827]">
+                        <span className="text-white/85">{shopTypeLabel(type)}</span>
+                        <span className="font-mono font-semibold tabular-nums text-white">
                           {count}
                         </span>
                       </div>
@@ -504,20 +507,20 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                   </div>
                 </div>
 
-                <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between">
-                    <h2 className="text-sm font-semibold font-display text-[#111827]">
+                <div className="glass-admin-card glass-3d-card glass-enter rounded-2xl overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-white/12 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold font-display text-white">
                       {bn ? 'ক্লায়েন্ট তালিকা' : 'Recent clients'}
                     </h2>
                     <button
                       type="button"
                       onClick={() => selectTab('clients')}
-                      className="text-xs font-medium text-[#0F5132] hover:underline"
+                      className="text-xs font-medium text-[#6EE7B7] hover:underline"
                     >
                       {bn ? 'সব দেখুন' : 'View all'}
                     </button>
                   </div>
-                  <div className="divide-y divide-[#E5E7EB]">
+                  <div className="divide-y divide-white/10">
                     {clients.slice(0, 5).map((client) => {
                       const cShops = shopsByOwner.get(client.id) || [];
                       const cStaff = staffByOwner.get(client.id) || [];
@@ -526,22 +529,22 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                           key={client.id}
                           type="button"
                           onClick={() => setDetailClient(client)}
-                          className="w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F8F9FA] transition-colors"
+                          className="w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-white/10 transition-colors"
                         >
                           <div className="min-w-0">
-                            <p className="text-sm font-medium text-[#111827] truncate">
+                            <p className="text-sm font-medium text-white truncate">
                               {client.businessName || client.displayName}
                             </p>
-                            <p className="text-xs text-[#6B7280] truncate">{client.displayName}</p>
+                            <p className="text-xs text-white/60 truncate">{client.displayName}</p>
                           </div>
-                          <div className="text-right text-xs font-mono tabular-nums text-[#4B5563] shrink-0">
+                          <div className="text-right text-xs font-mono tabular-nums text-white/75 shrink-0">
                             {cShops.length}S · {cStaff.length}E
                           </div>
                         </button>
                       );
                     })}
                     {clients.length === 0 && (
-                      <p className="px-5 py-8 text-center text-sm text-[#6B7280]">
+                      <p className="px-5 py-8 text-center text-sm text-white/60">
                         {loading ? 'Loading...' : bn ? 'কোনো ক্লায়েন্ট নেই।' : 'No clients yet.'}
                       </p>
                     )}
@@ -553,26 +556,26 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
 
           {/* CLIENTS */}
           {tab === 'clients' && (
-            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold font-display text-[#111827]">
+            <div className="glass-admin-card glass-enter rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-white/12 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold font-display text-white">
                   {bn ? 'ক্লায়েন্ট তালিকা' : 'Clients'} ({filteredClients.length})
                 </h2>
                 <div className="relative min-w-[220px]">
-                  <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-white/55 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={clientSearch}
                     onChange={(e) => setClientSearch(e.target.value)}
                     placeholder={bn ? 'খুঁজুন...' : 'Search...'}
-                    className="w-full pl-9 pr-3 py-1.5 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                    className="w-full pl-9 pr-3 py-1.5 text-sm bg-white/10 text-white placeholder:text-white/45 border border-white/18 rounded-xl focus:outline-none focus:border-[#34D399]/60"
                   />
                 </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                    <tr className="border-b border-white/12 bg-white/6 text-left text-xs font-medium text-white/65">
                       <th className="py-2.5 px-5">{bn ? 'ব্যবসা ও মালিক' : 'Business'}</th>
                       <th className="py-2.5 px-4">{bn ? 'প্ল্যান' : 'Plan'}</th>
                       <th className="py-2.5 px-4">{bn ? 'দোকান' : 'Shops'}</th>
@@ -582,7 +585,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                       <th className="py-2.5 px-5 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E5E7EB]">
+                  <tbody className="divide-y divide-white/10">
                     {filteredClients.map((client) => {
                       const plan = (client.plan as PlanTier) || 'starter';
                       const limit = client.shopLimit ?? SAAS_PLANS[plan].shopLimit;
@@ -603,31 +606,31 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                         .filter(Boolean)
                         .join(' ');
                       return (
-                        <tr key={client.id} className="hover:bg-[#F8F9FA]/70">
+                        <tr key={client.id} className="hover:bg-white/6 transition-colors">
                           <td className="py-3 px-5">
-                            <p className="font-medium text-[#111827]">
+                            <p className="font-medium text-white">
                               {client.businessName || client.displayName}
                             </p>
-                            <p className="text-xs text-[#6B7280]">{client.displayName}</p>
+                            <p className="text-xs text-white/60">{client.displayName}</p>
                           </td>
-                          <td className="py-3 px-4 text-xs font-medium text-[#111827] whitespace-nowrap">
+                          <td className="py-3 px-4 text-xs font-medium text-white/90 whitespace-nowrap">
                             {SAAS_PLANS[plan].nameEn}
                           </td>
-                          <td className="py-3 px-4 text-xs font-mono tabular-nums text-[#111827] whitespace-nowrap">
+                          <td className="py-3 px-4 text-xs font-mono tabular-nums text-white whitespace-nowrap">
                             {cShops.length} / {limit >= 999 ? '∞' : limit}
                             {typeSummary ? (
-                              <span className="ml-1.5 text-[#6B7280]">({typeSummary})</span>
+                              <span className="ml-1.5 text-white/55">({typeSummary})</span>
                             ) : null}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#111827] whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-white whitespace-nowrap">
                             {cStaff.length}
                           </td>
-                          <td className="py-3 px-4 text-xs font-mono tabular-nums text-[#4B5563] whitespace-nowrap">
+                          <td className="py-3 px-4 text-xs font-mono tabular-nums text-white/70 whitespace-nowrap">
                             {client.validUntil || '—'}
                           </td>
                           <td
                             className={`py-3 px-4 text-xs font-medium capitalize whitespace-nowrap ${
-                              status === 'active' ? 'text-[#15803D]' : 'text-[#B91C1C]'
+                              status === 'active' ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
                             }`}
                           >
                             {status}
@@ -636,14 +639,14 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                             <button
                               type="button"
                               onClick={() => setDetailClient(client)}
-                              className="text-xs font-medium text-[#4B5563] hover:text-[#111827] hover:underline"
+                              className="text-xs font-medium text-white/75 hover:text-white hover:underline"
                             >
                               {bn ? 'বিস্তারিত' : 'Details'}
                             </button>
                             <button
                               type="button"
                               onClick={() => openEdit(client)}
-                              className="text-xs font-medium text-[#0F5132] hover:underline"
+                              className="text-xs font-medium text-[#6EE7B7] hover:underline"
                             >
                               {bn ? 'ম্যানেজ' : 'Manage'}
                             </button>
@@ -653,7 +656,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                     })}
                     {filteredClients.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-sm text-[#6B7280]">
+                        <td colSpan={7} className="py-10 text-center text-sm text-white/60">
                           {loading ? 'Loading...' : bn ? 'কোনো ক্লায়েন্ট পাওয়া যায়নি।' : 'No clients found.'}
                         </td>
                       </tr>
@@ -666,28 +669,28 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
 
           {/* ALL SHOPS */}
           {tab === 'shops' && (
-            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+            <div className="glass-admin-card glass-enter rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-white/12 flex flex-wrap items-center justify-between gap-3">
                 <div className="relative min-w-[220px]">
-                  <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-white/55 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={shopSearch}
                     onChange={(e) => setShopSearch(e.target.value)}
                     placeholder={bn ? 'দোকান খুঁজুন...' : 'Search shop or client...'}
-                    className="w-full pl-9 pr-3 py-1.5 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                    className="w-full pl-9 pr-3 py-1.5 text-sm bg-white/10 text-white placeholder:text-white/45 border border-white/18 rounded-xl focus:outline-none focus:border-[#34D399]/60"
                   />
                 </div>
-                <div className="inline-flex items-center p-1 bg-[#EAECEF] rounded-md">
+                <div className="inline-flex items-center p-1 bg-white/10 border border-white/12 rounded-xl">
                   {(['all', 'retail', 'warehouse', 'online'] as const).map((item) => (
                     <button
                       key={item}
                       type="button"
                       onClick={() => setShopTypeFilter(item)}
-                      className={`px-3 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                      className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                         shopTypeFilter === item
-                          ? 'bg-white text-[#111827]'
-                          : 'text-[#4B5563] hover:text-[#111827]'
+                          ? 'bg-white text-[#0F172A]'
+                          : 'text-white/70 hover:text-white'
                       }`}
                     >
                       {item === 'all' ? (bn ? 'সব' : 'All') : shopTypeLabel(item)}
@@ -698,7 +701,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                    <tr className="border-b border-white/12 bg-white/6 text-left text-xs font-medium text-white/65">
                       <th className="py-2.5 px-5">{bn ? 'দোকান' : 'Shop'}</th>
                       <th className="py-2.5 px-4">{bn ? 'ধরন' : 'Type'}</th>
                       <th className="py-2.5 px-4">{bn ? 'ক্লায়েন্ট' : 'Client'}</th>
@@ -707,28 +710,28 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                       <th className="py-2.5 px-5">{bn ? 'অবস্থা' : 'Status'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E5E7EB]">
+                  <tbody className="divide-y divide-white/10">
                     {filteredShops.map((shop) => {
                       const owner = clientMap.get(shop.ownerId);
                       return (
-                        <tr key={shop.id} className="hover:bg-[#F8F9FA]/70">
+                        <tr key={shop.id} className="hover:bg-white/6 transition-colors">
                           <td className="py-3 px-5">
-                            <p className="font-medium text-[#111827]">{shop.name}</p>
-                            <p className="text-xs font-mono text-[#6B7280]">{shop.code}</p>
+                            <p className="font-medium text-white">{shop.name}</p>
+                            <p className="text-xs font-mono text-white/55">{shop.code}</p>
                           </td>
-                          <td className="py-3 px-4 text-xs font-medium text-[#0F5132] whitespace-nowrap">
+                          <td className="py-3 px-4 text-xs font-medium text-[#6EE7B7] whitespace-nowrap">
                             {shopTypeLabel(shop.type)}
                           </td>
-                          <td className="py-3 px-4 text-xs text-[#111827]">
+                          <td className="py-3 px-4 text-xs text-white/85">
                             {owner?.businessName || owner?.displayName || shop.ownerId}
                           </td>
-                          <td className="py-3 px-4 text-xs text-[#4B5563]">{shop.location}</td>
-                          <td className="py-3 px-4 text-xs text-[#4B5563]">
+                          <td className="py-3 px-4 text-xs text-white/70">{shop.location}</td>
+                          <td className="py-3 px-4 text-xs text-white/70">
                             {[shop.managerName, shop.phone].filter(Boolean).join(' · ') || '—'}
                           </td>
                           <td
                             className={`py-3 px-5 text-xs font-medium capitalize whitespace-nowrap ${
-                              shop.status === 'active' ? 'text-[#15803D]' : 'text-[#6B7280]'
+                              shop.status === 'active' ? 'text-[#6EE7B7]' : 'text-white/55'
                             }`}
                           >
                             {shop.status}
@@ -738,7 +741,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                     })}
                     {filteredShops.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-10 text-center text-sm text-[#6B7280]">
+                        <td colSpan={6} className="py-10 text-center text-sm text-white/60">
                           {loading ? 'Loading...' : bn ? 'কোনো দোকান নেই।' : 'No shops found.'}
                         </td>
                       </tr>
@@ -751,28 +754,28 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
 
           {/* EMPLOYEES */}
           {tab === 'employees' && (
-            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+            <div className="glass-admin-card glass-enter rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-white/12 flex flex-wrap items-center justify-between gap-3">
                 <div className="relative min-w-[220px]">
-                  <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-white/55 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={staffSearch}
                     onChange={(e) => setStaffSearch(e.target.value)}
                     placeholder={bn ? 'এমপ্লয়ি খুঁজুন...' : 'Search employee...'}
-                    className="w-full pl-9 pr-3 py-1.5 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                    className="w-full pl-9 pr-3 py-1.5 text-sm bg-white/10 text-white placeholder:text-white/45 border border-white/18 rounded-xl focus:outline-none focus:border-[#34D399]/60"
                   />
                 </div>
-                <div className="inline-flex items-center p-1 bg-[#EAECEF] rounded-md">
+                <div className="inline-flex items-center p-1 bg-white/10 border border-white/12 rounded-xl">
                   {(['all', 'manager', 'cashier'] as const).map((item) => (
                     <button
                       key={item}
                       type="button"
                       onClick={() => setStaffRoleFilter(item)}
-                      className={`px-3 py-1 text-xs font-medium rounded capitalize transition-colors whitespace-nowrap ${
+                      className={`px-3 py-1 text-xs font-medium rounded-lg capitalize transition-colors whitespace-nowrap ${
                         staffRoleFilter === item
-                          ? 'bg-white text-[#111827]'
-                          : 'text-[#4B5563] hover:text-[#111827]'
+                          ? 'bg-white text-[#0F172A]'
+                          : 'text-white/70 hover:text-white'
                       }`}
                     >
                       {item === 'all' ? (bn ? 'সব' : 'All') : item}
@@ -783,7 +786,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                    <tr className="border-b border-white/12 bg-white/6 text-left text-xs font-medium text-white/65">
                       <th className="py-2.5 px-5">{bn ? 'নাম ও ইমেইল' : 'Employee'}</th>
                       <th className="py-2.5 px-4">{bn ? 'পদবি' : 'Role'}</th>
                       <th className="py-2.5 px-4">{bn ? 'দোকান' : 'Shop'}</th>
@@ -792,28 +795,28 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                       <th className="py-2.5 px-5">{bn ? 'অবস্থা' : 'Status'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E5E7EB]">
+                  <tbody className="divide-y divide-white/10">
                     {filteredStaff.map((member) => {
                       const owner = clientMap.get(member.ownerId);
                       return (
-                        <tr key={member.id} className="hover:bg-[#F8F9FA]/70">
+                        <tr key={member.id} className="hover:bg-white/6 transition-colors">
                           <td className="py-3 px-5">
-                            <p className="font-medium text-[#111827]">{member.name}</p>
-                            <p className="text-xs text-[#6B7280]">{member.email}</p>
+                            <p className="font-medium text-white">{member.name}</p>
+                            <p className="text-xs text-white/60">{member.email}</p>
                           </td>
-                          <td className="py-3 px-4 text-xs font-medium text-[#111827] capitalize whitespace-nowrap">
+                          <td className="py-3 px-4 text-xs font-medium text-white/90 capitalize whitespace-nowrap">
                             {member.role}
                           </td>
-                          <td className="py-3 px-4 text-xs text-[#111827]">{member.shopName}</td>
-                          <td className="py-3 px-4 text-xs text-[#4B5563]">
+                          <td className="py-3 px-4 text-xs text-white/85">{member.shopName}</td>
+                          <td className="py-3 px-4 text-xs text-white/70">
                             {member.businessName || owner?.businessName || owner?.displayName || '—'}
                           </td>
-                          <td className="py-3 px-4 text-xs font-mono text-[#4B5563] whitespace-nowrap">
+                          <td className="py-3 px-4 text-xs font-mono text-white/70 whitespace-nowrap">
                             {member.phone || '—'}
                           </td>
                           <td
                             className={`py-3 px-5 text-xs font-medium capitalize whitespace-nowrap ${
-                              member.status === 'active' ? 'text-[#15803D]' : 'text-[#B91C1C]'
+                              member.status === 'active' ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
                             }`}
                           >
                             {member.status}
@@ -823,7 +826,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                     })}
                     {filteredStaff.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-10 text-center text-sm text-[#6B7280]">
+                        <td colSpan={6} className="py-10 text-center text-sm text-white/60">
                           {loading ? 'Loading...' : bn ? 'কোনো এমপ্লয়ি নেই।' : 'No employees found.'}
                         </td>
                       </tr>
@@ -836,21 +839,21 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
 
           {/* UPGRADE REQUESTS */}
           {tab === 'requests' && (
-            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E5E7EB]">
-                <h2 className="text-sm font-semibold font-display text-[#111827]">
+            <div className="glass-admin-card glass-enter rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-white/12">
+                <h2 className="text-sm font-semibold font-display text-white">
                   {bn ? 'প্ল্যান আপগ্রেড রিকোয়েস্ট' : 'Upgrade Requests'}
                 </h2>
               </div>
               {requests.length === 0 ? (
-                <p className="text-sm text-[#6B7280] px-6 py-10 text-center">
+                <p className="text-sm text-white/60 px-6 py-10 text-center">
                   {loading ? 'Loading...' : bn ? 'কোনো রিকোয়েস্ট নেই।' : 'No upgrade requests.'}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                      <tr className="border-b border-white/12 bg-white/6 text-left text-xs font-medium text-white/65">
                         <th className="py-2.5 px-5">{bn ? 'তারিখ' : 'Date'}</th>
                         <th className="py-2.5 px-4">{bn ? 'ব্যবসা' : 'Business'}</th>
                         <th className="py-2.5 px-4">{bn ? 'প্ল্যান' : 'Plan'}</th>
@@ -859,28 +862,28 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                         <th className="py-2.5 px-5 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E7EB]">
+                    <tbody className="divide-y divide-white/10">
                       {requests.map((req) => (
-                        <tr key={req.id} className="hover:bg-[#F8F9FA]/70">
-                          <td className="py-3 px-5 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
+                        <tr key={req.id} className="hover:bg-white/6 transition-colors">
+                          <td className="py-3 px-5 text-xs font-mono tabular-nums text-white/65 whitespace-nowrap">
                             {formatTimestamp(req.createdAt, language)}
                           </td>
-                          <td className="py-3 px-4 font-medium text-[#111827]">{req.businessName}</td>
-                          <td className="py-3 px-4 text-xs text-[#111827] whitespace-nowrap">
+                          <td className="py-3 px-4 font-medium text-white">{req.businessName}</td>
+                          <td className="py-3 px-4 text-xs text-white/90 whitespace-nowrap">
                             {SAAS_PLANS[req.requestedPlan].nameEn} (
                             {formatMoney(SAAS_PLANS[req.requestedPlan].priceBdt, 'BDT')})
                           </td>
-                          <td className="py-3 px-4 text-xs text-[#4B5563]">
+                          <td className="py-3 px-4 text-xs text-white/75">
                             <span className="uppercase font-medium">{req.paymentMethod}</span>
                             {req.transactionRef ? ` · ${req.transactionRef}` : ''}
                           </td>
                           <td
                             className={`py-3 px-4 text-xs font-medium capitalize whitespace-nowrap ${
                               req.status === 'approved'
-                                ? 'text-[#15803D]'
+                                ? 'text-[#6EE7B7]'
                                 : req.status === 'rejected'
-                                  ? 'text-[#B91C1C]'
-                                  : 'text-[#B45309]'
+                                  ? 'text-[#FCA5A5]'
+                                  : 'text-[#FCD34D]'
                             }`}
                           >
                             {req.status}
@@ -892,7 +895,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                                   type="button"
                                   disabled={busyReqId === req.id}
                                   onClick={() => void handleApprove(req)}
-                                  className="text-xs font-medium text-[#0F5132] hover:underline disabled:opacity-50"
+                                  className="text-xs font-medium text-[#6EE7B7] hover:underline disabled:opacity-50"
                                 >
                                   {bn ? 'অনুমোদন' : 'Approve (+30d)'}
                                 </button>
@@ -900,13 +903,13 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
                                   type="button"
                                   disabled={busyReqId === req.id}
                                   onClick={() => void handleReject(req.id)}
-                                  className="text-xs font-medium text-[#B91C1C] hover:underline disabled:opacity-50"
+                                  className="text-xs font-medium text-[#FCA5A5] hover:underline disabled:opacity-50"
                                 >
                                   {bn ? 'বাতিল' : 'Reject'}
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-xs text-[#9CA3AF]">—</span>
+                              <span className="text-xs text-white/40">—</span>
                             )}
                           </td>
                         </tr>
@@ -982,7 +985,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
             <button
               type="button"
               onClick={() => setDetailClient(null)}
-              className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6]"
+              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl"
             >
               {bn ? 'বন্ধ' : 'Close'}
             </button>
@@ -1053,7 +1056,7 @@ export function AdminShell({ onExitAdmin }: AdminShellProps) {
             <button
               type="button"
               onClick={() => setEditing(null)}
-              className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6]"
+              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl"
             >
               {bn ? 'বাতিল' : 'Cancel'}
             </button>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search, Store, Trash2 } from 'lucide-react';
+import { GlassTiltCard } from '../GlassTiltCard';
 import { Modal } from '../Modal';
 import { formatMoney, formatNumber, sanitizeCode } from '../../lib/format';
 import type { Translations } from '../../lib/i18n';
@@ -7,6 +8,7 @@ import { deleteShop, saveShop } from '../../services/inventoryService';
 import type {
   CurrencyCode,
   InventoryItem,
+  LanguageCode,
   Product,
   Shop,
   ShopStatus,
@@ -19,9 +21,13 @@ interface ShopsViewProps {
   inventory: InventoryItem[];
   products: Product[];
   currency: CurrencyCode;
+  language?: LanguageCode;
   t: Translations;
   openCreateSignal: number;
   shopLimit: number;
+  hasHardwareShop?: boolean;
+  loadingHardware?: boolean;
+  onLoadHardwareShop?: () => Promise<void>;
   onUpgrade: () => void;
   onEnterShop: (shopId: string) => void;
   onSelectShopForStock: (shopId: string) => void;
@@ -36,9 +42,13 @@ export function ShopsView({
   inventory,
   products,
   currency,
+  language = 'en',
   t,
   openCreateSignal,
   shopLimit,
+  hasHardwareShop,
+  loadingHardware,
+  onLoadHardwareShop,
   onUpgrade,
   onEnterShop,
   onSelectShopForStock,
@@ -181,38 +191,56 @@ export function ShopsView({
             {shops.length} / {shopLimit >= 999 ? '∞' : shopLimit}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openAdd}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] transition-colors whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          {atLimit ? 'Upgrade to add shop' : t.shops.addShop}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onLoadHardwareShop && !hasHardwareShop && (
+            <button
+              type="button"
+              disabled={loadingHardware}
+              onClick={() => void onLoadHardwareShop()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] rounded-md hover:bg-[#DBEAFE] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            >
+              {loadingHardware
+                ? language === 'bn'
+                  ? 'তৈরি হচ্ছে...'
+                  : 'Setting up...'
+                : language === 'bn'
+                  ? 'হার্ডওয়্যার শপ তৈরি করুন'
+                  : 'Setup Hardware Shop'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openAdd}
+            className="glass-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            {atLimit ? 'Upgrade to add shop' : t.shops.addShop}
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#52637A] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`${t.common.search} shops, codes, managers...`}
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+            className="w-full pl-9 pr-3 py-2 text-sm glass-input rounded-xl"
           />
         </div>
-        <div className="inline-flex items-center p-1 bg-[#EAECEF] rounded-md">
+        <div className="inline-flex items-center p-1 glass-panel-subtle rounded-xl">
           {(['all', 'retail', 'warehouse', 'online'] as const).map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setTypeFilter(item)}
-              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 typeFilter === item
-                  ? 'bg-white text-[#111827]'
-                  : 'text-[#4B5563] hover:text-[#111827]'
+                  ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                  : 'text-[#52637A] hover:text-[#0F172A]'
               }`}
             >
               {item === 'all' ? t.common.allShops : typeLabel(item)}
@@ -222,14 +250,14 @@ export function ShopsView({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center">
-          <Store className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
-          <p className="text-base font-semibold font-display text-[#111827]">{t.shops.emptyTitle}</p>
-          <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.shops.emptyDesc}</p>
+        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+          <Store className="w-8 h-8 text-[#64748B] mx-auto mb-3" />
+          <p className="text-base font-semibold font-display text-[#0F172A]">{t.shops.emptyTitle}</p>
+          <p className="text-sm text-[#52637A] mt-1 max-w-md mx-auto">{t.shops.emptyDesc}</p>
           <button
             type="button"
             onClick={openAdd}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] transition-colors whitespace-nowrap shrink-0"
+            className="mt-5 glass-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             {t.shops.addShop}
@@ -240,30 +268,30 @@ export function ShopsView({
           {filtered.map((shop, idx) => {
             const stats = shopStats.get(shop.id) || { units: 0, value: 0, skus: 0 };
             return (
-              <div
-                key={shop.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onEnterShop(shop.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onEnterShop(shop.id);
-                  }
-                }}
-                className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden flex flex-col cursor-pointer hover:border-[#0F5132]/50 transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20"
-              >
-                {idx === 0 && !imgFailed && (
-                  <div className="h-32 w-full bg-[#ECEFF1] overflow-hidden border-b border-[#E5E7EB]">
-                    <img
-                      src={SHOP_THUMB}
-                      alt={shop.name}
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
+              <GlassTiltCard key={shop.id} maxTilt={3.5} className="glass-panel glass-enter rounded-2xl overflow-hidden flex flex-col">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onEnterShop(shop.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onEnterShop(shop.id);
+                    }
+                  }}
+                  className="flex-1 flex flex-col cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0F5132]/25 rounded-2xl"
+                >
+                  {idx === 0 && !imgFailed && (
+                    <div className="h-32 w-full bg-white/30 overflow-hidden border-b border-white/55">
+                      <img
+                        src={SHOP_THUMB}
+                        alt={shop.name}
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgFailed(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -286,7 +314,7 @@ export function ShopsView({
                     </p>
                   )}
 
-                  <div className="mt-5 pt-4 border-t border-[#E5E7EB] grid grid-cols-3 gap-2 text-left">
+                  <div className="mt-5 pt-4 border-t border-white/55 grid grid-cols-3 gap-2 text-left">
                     <div>
                       <p className="text-[11px] text-[#6B7280]">SKUs</p>
                       <p className="text-sm font-semibold font-mono tabular-nums text-[#111827]">
@@ -307,7 +335,7 @@ export function ShopsView({
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2">
+                  <div className="mt-4 pt-3 border-t border-white/55 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
@@ -335,7 +363,7 @@ export function ShopsView({
                         type="button"
                         onClick={() => openEdit(shop)}
                         aria-label={`Edit ${shop.name}`}
-                        className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-md transition-colors"
+                        className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:glass-panel-subtle rounded-xl transition-colors"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -360,7 +388,8 @@ export function ShopsView({
                     </div>
                   </div>
                 </div>
-              </div>
+                </div>
+              </GlassTiltCard>
             );
           })}
         </div>
@@ -382,7 +411,7 @@ export function ShopsView({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Mirpur Flagship Branch"
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               />
             </div>
             <div>
@@ -394,7 +423,7 @@ export function ShopsView({
                 value={code}
                 onChange={(e) => setCode(sanitizeCode(e.target.value))}
                 placeholder="MP-04"
-                className="w-full px-3 py-2 text-sm font-mono uppercase border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm font-mono uppercase glass-input rounded-xl"
               />
             </div>
           </div>
@@ -405,7 +434,7 @@ export function ShopsView({
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as ShopType)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 <option value="retail">{t.shops.retail}</option>
                 <option value="warehouse">{t.shops.warehouse}</option>
@@ -417,7 +446,7 @@ export function ShopsView({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ShopStatus)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 <option value="active">{t.common.active}</option>
                 <option value="inactive">{t.common.inactive}</option>
@@ -434,7 +463,7 @@ export function ShopsView({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Road, area, city"
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
 
@@ -447,7 +476,7 @@ export function ShopsView({
                 value={managerName}
                 onChange={(e) => setManagerName(e.target.value)}
                 placeholder="Branch manager"
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               />
             </div>
             <div>
@@ -458,7 +487,7 @@ export function ShopsView({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="017XX-XXXXXX"
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               />
             </div>
           </div>
@@ -467,14 +496,14 @@ export function ShopsView({
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl whitespace-nowrap shrink-0"
             >
               {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-60 whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0"
             >
               {saving ? t.common.saving : t.common.save}
             </button>

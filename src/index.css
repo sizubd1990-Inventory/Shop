@@ -5,22 +5,29 @@
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --color-canvas: #F8F9FA;
-  --color-surface: #FFFFFF;
-  --color-ink: #111827;
-  --color-ink-secondary: #4B5563;
-  --color-ink-muted: #6B7280;
-  --color-hairline: #E5E7EB;
+  --color-canvas: #E8F1F6;
+  --color-surface: rgba(255, 255, 255, 0.62);
+  --color-ink: #0F172A;
+  --color-ink-secondary: #334155;
+  --color-ink-muted: #52637A;
+  --color-hairline: rgba(255, 255, 255, 0.68);
   --color-accent: #0F5132;
   --color-accent-hover: #0B3E26;
-  --color-accent-tint: #ECF5F0;
+  --color-accent-tint: rgba(15, 81, 50, 0.11);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-canvas);
+    background: linear-gradient(135deg, #E3EFF5 0%, #EAF3EF 48%, #E4EBF7 100%);
+    background-attachment: fixed;
     color: var(--color-ink);
+  }
+
+  body {
+    min-height: 100vh;
+    background: transparent;
+    overflow-x: clip;
   }
 
   h1, h2, h3, .font-display {
@@ -32,19 +39,341 @@
   }
 }
 
+/* ============================================================
+   Frosted Glass & 3D Depth Material System
+   ============================================================ */
+.glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.48) 100%
+  );
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 14px 36px -14px rgba(15, 35, 52, 0.14),
+    0 4px 12px -4px rgba(15, 35, 52, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.glass-panel-strong {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.58) 100%
+  );
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 20px 44px -16px rgba(15, 35, 52, 0.16),
+    0 2px 8px -2px rgba(15, 35, 52, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.glass-panel-subtle {
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.glass-dark-panel {
+  background: linear-gradient(
+    155deg,
+    rgba(13, 27, 38, 0.80) 0%,
+    rgba(9, 20, 30, 0.68) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 22px 48px -18px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.glass-admin-card {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 18px 40px -16px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.glass-table-head {
+  background: rgba(235, 244, 248, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-divider {
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 2px 6px -2px rgba(15, 35, 52, 0.06),
+    inset 0 1px 2px rgba(15, 35, 52, 0.05);
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.glass-input:focus {
+  background: rgba(255, 255, 255, 0.84);
+  border-color: rgba(15, 81, 50, 0.45);
+  box-shadow:
+    0 0 0 3px rgba(15, 81, 50, 0.14),
+    inset 0 1px 2px rgba(15, 35, 52, 0.04);
+  outline: none;
+}
+
+.glass-btn-primary {
+  background: linear-gradient(135deg, rgba(16, 104, 65, 0.94) 0%, rgba(11, 69, 43, 0.96) 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 10px 22px -10px rgba(11, 62, 38, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 180ms ease;
+}
+
+.glass-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 14px 28px -10px rgba(11, 62, 38, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  filter: brightness(1.06);
+}
+
+.glass-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.glass-btn-secondary {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #0F172A;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 6px 16px -8px rgba(15, 35, 52, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.80);
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 10px 22px -10px rgba(15, 35, 52, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* 3D Perspective Card Lift */
+.glass-3d-stage {
+  perspective: 1200px;
+}
+
+.glass-3d-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease;
+  will-change: transform;
+}
+
+.glass-3d-card:hover {
+  transform: translateY(-3px) rotateX(1.2deg);
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 22px 46px -16px rgba(15, 35, 52, 0.2),
+    0 8px 18px -8px rgba(15, 35, 52, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.glass-tilt-surface {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+  --glare-x: 50%;
+  --glare-y: 50%;
+  --glare-opacity: 0;
+}
+
+.glass-tilt-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glare-opacity);
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    360px circle at var(--glare-x) var(--glare-y),
+    rgba(255, 255, 255, 0.45),
+    rgba(255, 255, 255, 0.06) 45%,
+    transparent 70%
+  );
+}
+
+/* Soft floating glass entrance for foreground panels */
+@keyframes glassPanelEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, -18px) rotateX(2.5deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg);
+  }
+}
+
+.glass-enter {
+  animation: glassPanelEnter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ============================================================
+   3D Ambient Backdrop Animations (Compositor-Only)
+   ============================================================ */
+@keyframes orbDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4vw, 3vh, 0) scale(1.08);
+  }
+}
+
+@keyframes orbDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4.5vw, -3.5vh, 0) scale(1.06);
+  }
+}
+
+@keyframes orbDriftC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(3vw, -4vh, 0) scale(1.1);
+  }
+}
+
+@keyframes float3dA {
+  0%, 100% {
+    transform: perspective(1200px) rotateX(24deg) rotateY(-28deg) rotateZ(12deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: perspective(1200px) rotateX(16deg) rotateY(-18deg) rotateZ(18deg) translate3d(0, -18px, 32px);
+  }
+}
+
+@keyframes float3dB {
+  0%, 100% {
+    transform: perspective(1200px) rotateX(-18deg) rotateY(30deg) rotateZ(-14deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: perspective(1200px) rotateX(-10deg) rotateY(18deg) rotateZ(-8deg) translate3d(-12px, 20px, 28px);
+  }
+}
+
+@keyframes float3dC {
+  0%, 100% {
+    transform: perspective(1200px) rotateX(34deg) rotateY(22deg) rotateZ(32deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: perspective(1200px) rotateX(24deg) rotateY(32deg) rotateZ(24deg) translate3d(14px, -14px, 22px);
+  }
+}
+
+@keyframes float3dRing {
+  0%, 100% {
+    transform: perspective(1200px) rotateX(62deg) rotateY(-16deg) rotateZ(0deg);
+  }
+  50% {
+    transform: perspective(1200px) rotateX(56deg) rotateY(-10deg) rotateZ(180deg);
+  }
+  100% {
+    transform: perspective(1200px) rotateX(62deg) rotateY(-16deg) rotateZ(360deg);
+  }
+}
+
+.anim-orb-a {
+  animation: orbDriftA 18s ease-in-out infinite;
+}
+
+.anim-orb-b {
+  animation: orbDriftB 22s ease-in-out infinite;
+}
+
+.anim-orb-c {
+  animation: orbDriftC 26s ease-in-out infinite;
+}
+
+.anim-prism-a {
+  animation: float3dA 16s ease-in-out infinite;
+}
+
+.anim-prism-b {
+  animation: float3dB 19s ease-in-out infinite;
+}
+
+.anim-prism-c {
+  animation: float3dC 23s ease-in-out infinite;
+}
+
+.anim-prism-ring {
+  animation: float3dRing 34s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .glass-3d-card:hover,
+  .glass-tilt-surface {
+    transform: none !important;
+  }
 }
 
 @media print {
-  aside, header, .no-print {
+  aside, header, .no-print, .glass-backdrop-layer {
     display: none !important;
   }
-  body {
+  html, body {
     background: #ffffff !important;
+  }
+  .glass-panel,
+  .glass-panel-strong,
+  .glass-panel-subtle {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-color: #E5E7EB !important;
   }
 }

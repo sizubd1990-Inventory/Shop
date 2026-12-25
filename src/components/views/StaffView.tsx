@@ -128,7 +128,7 @@ export function StaffView({
           type="button"
           disabled={shops.length === 0}
           onClick={openAdd}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-50 whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           {bn ? 'স্টাফ যোগ করুন' : 'Assign staff'}
@@ -151,7 +151,7 @@ export function StaffView({
       )}
 
       {shops.length === 0 ? (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center">
+        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
           <Users className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'প্রথমে একটি দোকান যোগ করুন' : 'Add a shop first'}
@@ -163,7 +163,7 @@ export function StaffView({
           </p>
         </div>
       ) : staffMembers.length === 0 ? (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center">
+        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
           <Users className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'কোনো স্টাফ যোগ করা হয়নি' : 'No staff assigned yet'}
@@ -176,18 +176,18 @@ export function StaffView({
           <button
             type="button"
             onClick={openAdd}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] whitespace-nowrap shrink-0"
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             {bn ? 'স্টাফ যোগ করুন' : 'Assign staff'}
           </button>
         </div>
       ) : (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{bn ? 'নাম ও ইমেইল' : 'Name & email'}</th>
                   <th className="py-3 px-4">{bn ? 'দোকান' : 'Assigned shop'}</th>
                   <th className="py-3 px-4">{bn ? 'পদবি' : 'Role'}</th>
@@ -196,9 +196,9 @@ export function StaffView({
                   <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-white/45">
                 {staffMembers.map((m) => (
-                  <tr key={m.id} className="hover:bg-[#F8F9FA]/60">
+                  <tr key={m.id} className="hover:bg-white/45/60">
                     <td className="py-3 px-6">
                       <p className="font-medium text-[#111827]">{m.name}</p>
                       <p className="text-xs text-[#6B7280]">{m.email}</p>
@@ -223,7 +223,7 @@ export function StaffView({
                           type="button"
                           onClick={() => openEdit(m)}
                           aria-label={`Edit ${m.name}`}
-                          className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-md"
+                          className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:glass-panel-subtle rounded-xl"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -299,7 +299,7 @@ export function StaffView({
                 required
                 value={shopId}
                 onChange={(e) => setShopId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
               >
                 {shops.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -330,7 +330,7 @@ export function StaffView({
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as StaffRole)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
               >
                 <option value="manager">Manager</option>
                 <option value="cashier">Cashier</option>
@@ -343,7 +343,7 @@ export function StaffView({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as StaffStatus)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
               >
                 <option value="active">Active</option>
                 <option value="disabled">Disabled</option>
@@ -355,14 +355,14 @@ export function StaffView({
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6]"
+              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl"
             >
               {bn ? 'বাতিল' : 'Cancel'}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-60"
+              className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60"
             >
               {saving ? 'Saving...' : bn ? 'সংরক্ষণ' : 'Save'}
             </button>

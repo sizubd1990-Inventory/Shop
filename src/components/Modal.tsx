@@ -31,7 +31,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1726]/35 backdrop-blur-md"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -39,18 +39,18 @@ export function Modal({
       <div
         role="dialog"
         aria-modal="true"
-        className={`w-full ${maxWidth} bg-white border border-[#E5E7EB] rounded-lg max-h-[90vh] flex flex-col`}
+        className={`w-full ${maxWidth} glass-panel-strong glass-enter rounded-2xl max-h-[90vh] flex flex-col overflow-hidden`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[#E5E7EB]">
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-white/60">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold font-display text-[#111827] truncate">{title}</h2>
-            {subtitle && <p className="text-xs text-[#6B7280] mt-0.5">{subtitle}</p>}
+            <h2 className="text-base font-semibold font-display text-[#0F172A] truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-[#52637A] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-md transition-colors shrink-0"
+            className="p-1.5 text-[#52637A] hover:text-[#0F172A] hover:bg-white/60 rounded-lg transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import { Modal } from '../Modal';
+import { GlassTiltCard } from '../GlassTiltCard';
 import { formatMoney, formatTimestamp } from '../../lib/format';
 import { fetchMyPlanRequests, submitPlanRequest } from '../../services/inventoryService';
 import {
@@ -82,7 +83,7 @@ export function BillingView({ uid, profile, shopsCount, language, onNotify }: Bi
       </h1>
 
       {/* Active Plan Summary */}
-      <div className="bg-white border border-[#E5E7EB] rounded-lg p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="glass-panel glass-enter rounded-2xl p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
         <div>
           <p className="text-xs text-[#6B7280]">{bn ? 'বর্তমান প্ল্যান' : 'Current plan'}</p>
           <p className="mt-1 text-xl font-semibold font-display text-[#111827]">
@@ -121,10 +122,11 @@ export function BillingView({ uid, profile, shopsCount, language, onNotify }: Bi
           const plan = SAAS_PLANS[tier];
           const isCurrent = currentPlan === tier;
           return (
-            <div
+            <GlassTiltCard
               key={tier}
-              className={`bg-white border rounded-lg p-6 flex flex-col ${
-                tier === 'business' ? 'border-[#0F5132]' : 'border-[#E5E7EB]'
+              maxTilt={4}
+              className={`rounded-2xl p-6 flex flex-col glass-enter ${
+                tier === 'business' ? 'glass-panel-strong ring-1 ring-[#0F5132]/35' : 'glass-panel'
               }`}
             >
               <div className="flex-1">
@@ -149,7 +151,7 @@ export function BillingView({ uid, profile, shopsCount, language, onNotify }: Bi
                   ))}
                 </ul>
               </div>
-              <div className="mt-6 pt-4 border-t border-[#E5E7EB]">
+              <div className="mt-6 pt-4 border-t border-white/55">
                 {isCurrent ? (
                   <p className="text-center text-xs font-medium text-[#0F5132] py-2">
                     {bn ? 'বর্তমান সক্রিয় প্ল্যান' : 'Current active plan'}
@@ -162,21 +164,21 @@ export function BillingView({ uid, profile, shopsCount, language, onNotify }: Bi
                   <button
                     type="button"
                     onClick={() => setModalPlan(tier)}
-                    className="w-full py-2 px-4 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] transition-colors whitespace-nowrap"
+                    className="w-full py-2 px-4 text-sm font-medium glass-btn-primary rounded-xl transition-colors whitespace-nowrap"
                   >
                     {bn ? 'আপগ্রেড রিকোয়েস্ট' : 'Request upgrade'}
                   </button>
                 )}
               </div>
-            </div>
+            </GlassTiltCard>
           );
         })}
       </div>
 
       {/* Upgrade History */}
       {requests.length > 0 && (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E5E7EB]">
+        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-white/55">
             <h2 className="text-sm font-semibold font-display text-[#111827]">
               {bn ? 'আপগ্রেড রিকোয়েস্ট ইতিহাস' : 'Upgrade request history'}
             </h2>
@@ -184,14 +186,14 @@ export function BillingView({ uid, profile, shopsCount, language, onNotify }: Bi
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-2.5 px-6">{bn ? 'তারিখ' : 'Date'}</th>
                   <th className="py-2.5 px-4">{bn ? 'প্ল্যান' : 'Requested plan'}</th>
                   <th className="py-2.5 px-4">{bn ? 'পেমেন্ট' : 'Method & Ref'}</th>
                   <th className="py-2.5 px-6 text-right">{bn ? 'অবস্থা' : 'Status'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-white/45">
                 {requests.map((r) => (
                   <tr key={r.id}>
                     <td className="py-3 px-6 text-xs font-mono tabular-nums text-[#6B7280]">
@@ -249,7 +251,7 @@ export function BillingView({ uid, profile, shopsCount, language, onNotify }: Bi
               onChange={(e) =>
                 setPaymentMethod(e.target.value as 'bkash' | 'nagad' | 'bank' | 'card')
               }
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
             >
               <option value="bkash">bKash</option>
               <option value="nagad">Nagad</option>
@@ -286,14 +288,14 @@ export function BillingView({ uid, profile, shopsCount, language, onNotify }: Bi
             <button
               type="button"
               onClick={() => setModalPlan(null)}
-              className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6]"
+              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl"
             >
               {bn ? 'বাতিল' : 'Cancel'}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-60"
+              className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60"
             >
               {saving ? 'Submitting...' : bn ? 'রিকোয়েস্ট পাঠান' : 'Submit request'}
             </button>

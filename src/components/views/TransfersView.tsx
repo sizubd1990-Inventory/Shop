@@ -148,7 +148,7 @@ export function TransfersView({
           type="button"
           disabled={!canTransfer}
           onClick={openModal}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           {t.transfers.newTransfer}
@@ -156,7 +156,7 @@ export function TransfersView({
       </div>
 
       {!canTransfer ? (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center">
+        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
           <ArrowLeftRight className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             Add at least 2 shops and 1 product
@@ -166,25 +166,25 @@ export function TransfersView({
           </p>
         </div>
       ) : transfers.length === 0 ? (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center">
+        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
           <ArrowLeftRight className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">{t.transfers.emptyTitle}</p>
           <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.transfers.emptyDesc}</p>
           <button
             type="button"
             onClick={openModal}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] whitespace-nowrap shrink-0"
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             {t.transfers.newTransfer}
           </button>
         </div>
       ) : (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{t.sales.date}</th>
                   <th className="py-3 px-4">{t.transfers.product}</th>
                   <th className="py-3 px-4">{t.transfers.fromShop}</th>
@@ -194,7 +194,7 @@ export function TransfersView({
                   <th className="py-3 px-6 text-right">{t.common.actions}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-white/45">
                 {transfers.map((trf) => {
                   const from = shopMap.get(trf.fromShopId);
                   const to = shopMap.get(trf.toShopId);
@@ -212,7 +212,7 @@ export function TransfersView({
                         ? t.common.cancelled
                         : t.common.pending;
                   return (
-                    <tr key={trf.id} className="hover:bg-[#F8F9FA]/60 transition-colors">
+                    <tr key={trf.id} className="hover:bg-white/45/60 transition-colors">
                       <td className="py-3 px-6 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
                         {formatTimestamp(trf.createdAt, language)}
                       </td>
@@ -279,7 +279,7 @@ export function TransfersView({
                 required
                 value={fromShopId}
                 onChange={(e) => setFromShopId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 {shops.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -296,7 +296,7 @@ export function TransfersView({
                 required
                 value={toShopId}
                 onChange={(e) => setToShopId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 {shops.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -316,7 +316,7 @@ export function TransfersView({
                 required
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -339,7 +339,7 @@ export function TransfersView({
                 step="1"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
               />
             </div>
           </div>
@@ -364,7 +364,7 @@ export function TransfersView({
               value={referenceNo}
               onChange={(e) => setReferenceNo(e.target.value)}
               placeholder="Optional slip or challan no."
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
 
@@ -375,7 +375,7 @@ export function TransfersView({
               maxLength={240}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
 
@@ -383,14 +383,14 @@ export function TransfersView({
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl whitespace-nowrap shrink-0"
             >
               {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-60 whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0"
             >
               {saving ? t.common.saving : t.common.save}
             </button>

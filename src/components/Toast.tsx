@@ -23,8 +23,8 @@ export function Toast({
   if (!toast) return null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100vw-2.5rem)]">
-      <div className="flex items-start gap-3 px-4 py-3 bg-[#111827] text-white rounded-md border border-[#1F2937]">
+    <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100vw-2.5rem)] glass-enter">
+      <div className="flex items-start gap-3 px-4 py-3 glass-dark-panel text-white rounded-xl">
         {toast.type === 'success' ? (
           <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0 mt-0.5" />
         ) : (

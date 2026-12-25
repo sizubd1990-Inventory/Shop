@@ -66,7 +66,7 @@ export function SettingsView({
 
       <form
         onSubmit={handleSubmit}
-        className="bg-white border border-[#E5E7EB] rounded-lg p-6 space-y-5"
+        className="glass-panel glass-enter rounded-2xl p-6 space-y-5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -79,7 +79,7 @@ export function SettingsView({
               maxLength={80}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
           <div>
@@ -92,7 +92,7 @@ export function SettingsView({
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
               placeholder="e.g. Rahman Retail Group"
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
         </div>
@@ -108,7 +108,7 @@ export function SettingsView({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="017XX-XXXXXX"
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
           <div>
@@ -117,7 +117,7 @@ export function SettingsView({
               type="email"
               readOnly
               value={email || ''}
-              className="w-full px-3 py-2 text-sm bg-[#F8F9FA] text-[#6B7280] border border-[#E5E7EB] rounded-md"
+              className="w-full px-3 py-2 text-sm glass-panel-subtle text-[#52637A] rounded-xl"
             />
           </div>
         </div>
@@ -130,7 +130,7 @@ export function SettingsView({
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             >
               <option value="BDT">৳ BDT — Bangladeshi Taka</option>
               <option value="USD">$ USD — US Dollar</option>
@@ -145,7 +145,7 @@ export function SettingsView({
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             >
               <option value="en">English</option>
               <option value="bn">বাংলা (Bengali)</option>
@@ -157,7 +157,7 @@ export function SettingsView({
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="px-5 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             {saving ? t.common.saving : t.common.save}
           </button>

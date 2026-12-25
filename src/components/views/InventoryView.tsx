@@ -164,7 +164,7 @@ export function InventoryView({
 
   if (shops.length === 0 || products.length === 0) {
     return (
-      <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center">
+      <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
         <SlidersHorizontal className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
         <p className="text-base font-semibold font-display text-[#111827]">{t.inventory.emptyTitle}</p>
         <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.inventory.emptyDesc}</p>
@@ -183,7 +183,7 @@ export function InventoryView({
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#111827] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium glass-btn-secondary rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             {t.common.exportCsv}
@@ -191,7 +191,7 @@ export function InventoryView({
           <button
             type="button"
             onClick={() => openAdjust()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <SlidersHorizontal className="w-4 h-4" />
             {t.inventory.adjustStock}
@@ -208,10 +208,10 @@ export function InventoryView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`${t.common.search} SKU or product...`}
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+            className="w-full pl-9 pr-3 py-2 text-sm glass-input rounded-xl"
           />
         </div>
-        <div className="inline-flex items-center p-1 bg-[#EAECEF] rounded-md">
+        <div className="inline-flex items-center p-1 glass-panel-subtle rounded-xl">
           {([
             ['all', 'All'],
             ['low', t.common.lowStock],
@@ -223,7 +223,7 @@ export function InventoryView({
               onClick={() => setStockFilter(key)}
               className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
                 stockFilter === key
-                  ? 'bg-white text-[#111827]'
+                  ? 'bg-white/90 text-[#0F172A] shadow-sm'
                   : 'text-[#4B5563] hover:text-[#111827]'
               }`}
             >
@@ -233,11 +233,11 @@ export function InventoryView({
         </div>
       </div>
 
-      <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+      <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+              <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
                 <th className="py-3 px-6">{t.inventory.product}</th>
                 <th className="py-3 px-4">{t.inventory.shop}</th>
                 <th className="py-3 px-4">{t.inventory.shelf}</th>
@@ -247,7 +247,7 @@ export function InventoryView({
                 <th className="py-3 px-6 text-right">{t.common.actions}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E7EB]">
+            <tbody className="divide-y divide-white/45">
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-sm text-[#6B7280]">
@@ -269,7 +269,7 @@ export function InventoryView({
                         ? 'text-[#B45309]'
                         : 'text-[#15803D]';
                   return (
-                    <tr key={key} className="hover:bg-[#F8F9FA]/60 transition-colors">
+                    <tr key={key} className="hover:bg-white/45/60 transition-colors">
                       <td className="py-3 px-6">
                         <p className="font-medium text-[#111827]">{product.name}</p>
                         <p className="text-xs font-mono text-[#6B7280]">{product.sku}</p>
@@ -327,7 +327,7 @@ export function InventoryView({
                 required
                 value={targetShopId}
                 onChange={(e) => setTargetShopId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 {shops.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -342,7 +342,7 @@ export function InventoryView({
                 required
                 value={targetProductId}
                 onChange={(e) => setTargetProductId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -359,7 +359,7 @@ export function InventoryView({
               <select
                 value={operation}
                 onChange={(e) => setOperation(e.target.value as 'stock_in' | 'return' | 'adjustment')}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               >
                 <option value="stock_in">{t.inventory.stockIn}</option>
                 <option value="return">{t.inventory.returnStock}</option>
@@ -377,7 +377,7 @@ export function InventoryView({
                 step="1"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
               />
             </div>
           </div>
@@ -393,7 +393,7 @@ export function InventoryView({
                 step="1"
                 value={reorderLevel}
                 onChange={(e) => setReorderLevel(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
               />
             </div>
             <div>
@@ -404,7 +404,7 @@ export function InventoryView({
                 value={shelfLocation}
                 onChange={(e) => setShelfLocation(e.target.value)}
                 placeholder="e.g. Rack A-04"
-                className="w-full px-3 py-2 text-sm font-mono border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm font-mono glass-input rounded-xl"
               />
             </div>
           </div>
@@ -417,7 +417,7 @@ export function InventoryView({
               value={referenceNo}
               onChange={(e) => setReferenceNo(e.target.value)}
               placeholder="e.g. PO-2026-019"
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
 
@@ -428,7 +428,7 @@ export function InventoryView({
               maxLength={240}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132]"
+              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
 
@@ -436,14 +436,14 @@ export function InventoryView({
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl whitespace-nowrap shrink-0"
             >
               {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] disabled:opacity-60 whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0"
             >
               {saving ? t.common.saving : t.common.save}
             </button>

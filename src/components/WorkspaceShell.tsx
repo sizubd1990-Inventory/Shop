@@ -19,7 +19,11 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useWorkspaceData } from '../hooks/useWorkspaceData';
 import { getTranslations } from '../lib/i18n';
-import { loadSampleWorkspace, updateUserProfile } from '../services/inventoryService';
+import {
+  loadHardwareShopDemo,
+  loadSampleWorkspace,
+  updateUserProfile,
+} from '../services/inventoryService';
 import {
   SAAS_PLANS,
   SUPER_ADMIN_EMAIL,
@@ -27,13 +31,14 @@ import {
   type LanguageCode,
   type PlanTier,
 } from '../types/inventory';
+import { GlassBackdrop } from './GlassBackdrop';
 import { Toast, type ToastMessage } from './Toast';
 import { BillingView } from './views/BillingView';
 import { InventoryView } from './views/InventoryView';
 import { LedgerView } from './views/LedgerView';
 import { OverviewView } from './views/OverviewView';
 import { ProductsView } from './views/ProductsView';
-import { SalesView } from './views/SalesView';
+import { SalesView, type SalesReportTab } from './views/SalesView';
 import { SettingsView } from './views/SettingsView';
 import { ShopsView } from './views/ShopsView';
 import { StaffView } from './views/StaffView';
@@ -65,7 +70,9 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [loadingHardware, setLoadingHardware] = useState(false);
   const [openCreateShopSignal, setOpenCreateShopSignal] = useState(0);
+  const [salesTab, setSalesTab] = useState<SalesReportTab>('invoices');
 
   const language: LanguageCode = profile?.language || 'en';
   const currency = profile?.currency || 'BDT';
@@ -121,6 +128,44 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
     }
   };
 
+  const hasHardwareShop = useMemo(() => shops.some((s) => s.code === 'HW-01'), [shops]);
+
+  const handleLoadHardwareShop = async () => {
+    if (!uid) return;
+    if (!isSuperAdmin && shopLimit < 999 && shops.length + 2 > shopLimit) {
+      notify(
+        'error',
+        language === 'bn'
+          ? `প্ল্যান লিমিট পূর্ণ (${shops.length}/${shopLimit})। হার্ডওয়্যার শপ ও গোডাউন যোগ করতে প্ল্যান আপগ্রেড করুন।`
+          : `Plan limit reached (${shops.length}/${shopLimit}). Upgrade to add Hardware Shop & Godown.`,
+      );
+      setView('billing');
+      return;
+    }
+    setLoadingHardware(true);
+    try {
+      const res = await loadHardwareShopDemo(uid, profile?.businessName);
+      if (res.shopId) {
+        setSelectedShopId(res.shopId);
+      }
+      setView('overview');
+      notify(
+        'success',
+        res.created
+          ? language === 'bn'
+            ? 'Padma Hardware & Tools শপ, গোডাউন, ১০টি পণ্য, স্টাফ, ট্রান্সফার ও বিক্রয় রিপোর্ট তৈরি হয়েছে।'
+            : 'Padma Hardware & Tools shop, godown, 10 products, staff, transfers & sales created.'
+          : language === 'bn'
+            ? 'হার্ডওয়্যার শপ আগেই তৈরি করা আছে।'
+            : 'Hardware shop already exists.',
+      );
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : 'Failed to create hardware shop.');
+    } finally {
+      setLoadingHardware(false);
+    }
+  };
+
   const handleToggleLanguage = async (nextLang: LanguageCode) => {
     if (!uid || !profile || nextLang === language) return;
     refreshProfile({ language: nextLang });
@@ -150,36 +195,38 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
     .slice(0, 2);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#111827] flex">
+    <div className="min-h-screen relative text-[#0F172A] flex">
+      <GlassBackdrop variant="light" />
+
       {/* Mobile Sidebar Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#111827]/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#0B1726]/35 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
+      {/* Frosted Floating Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-[#E5E7EB] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 glass-panel-strong flex flex-col transition-transform duration-200 lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] lg:ml-3 lg:my-3 lg:rounded-2xl lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 border-b border-[#E5E7EB] flex items-center justify-between gap-2 shrink-0">
-          <span className="text-lg font-bold font-display tracking-tight text-[#111827] whitespace-nowrap shrink-0">
+        <div className="h-16 px-5 border-b border-white/60 flex items-center justify-between gap-2 shrink-0">
+          <span className="text-lg font-bold font-display tracking-tight text-[#0F172A] whitespace-nowrap shrink-0">
             {t.brand}
           </span>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
-            className="p-1.5 text-[#6B7280] hover:text-[#111827] lg:hidden"
+            className="p-1.5 text-[#52637A] hover:text-[#0F172A] lg:hidden"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -188,10 +235,10 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectView(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
                   active
-                    ? 'bg-[#ECF5F0] text-[#0F5132]'
-                    : 'text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]'
+                    ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75 shadow-[0_6px_16px_-10px_rgba(15,81,50,0.45),inset_0_1px_0_rgba(255,255,255,0.85)]'
+                    : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -201,14 +248,14 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#E5E7EB] space-y-3 shrink-0">
+        <div className="p-4 border-t border-white/60 space-y-3 shrink-0">
           {/* Language Switch */}
-          <div className="grid grid-cols-2 p-1 bg-[#F3F4F6] rounded-md">
+          <div className="grid grid-cols-2 p-1 glass-panel-subtle rounded-xl">
             <button
               type="button"
               onClick={() => handleToggleLanguage('en')}
-              className={`py-1 text-xs font-medium rounded transition-colors ${
-                language === 'en' ? 'bg-white text-[#111827]' : 'text-[#6B7280] hover:text-[#111827]'
+              className={`py-1 text-xs font-medium rounded-lg transition-all ${
+                language === 'en' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#52637A] hover:text-[#0F172A]'
               }`}
             >
               English
@@ -216,8 +263,8 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
             <button
               type="button"
               onClick={() => handleToggleLanguage('bn')}
-              className={`py-1 text-xs font-medium rounded transition-colors ${
-                language === 'bn' ? 'bg-white text-[#111827]' : 'text-[#6B7280] hover:text-[#111827]'
+              className={`py-1 text-xs font-medium rounded-lg transition-all ${
+                language === 'bn' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#52637A] hover:text-[#0F172A]'
               }`}
             >
               বাংলা
@@ -228,7 +275,7 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
             <button
               type="button"
               onClick={onOpenAdminPortal}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-[#111827] hover:bg-[#1F2937] rounded-md transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white glass-dark-panel hover:brightness-110 rounded-xl transition-all"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-[#34D399]" />
               {language === 'bn' ? 'সুপার অ্যাডমিন প্যানেল' : 'Admin Portal'}
@@ -263,7 +310,7 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
               onClick={() => void logOut()}
               aria-label={t.common.signOut}
               title={t.common.signOut}
-              className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-md shrink-0"
+              className="p-1.5 text-[#52637A] hover:text-[#0F172A] hover:bg-white/60 rounded-lg shrink-0 transition-colors"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -272,26 +319,26 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Contextual Workspace Header */}
-        <header className="h-16 bg-white border-b border-[#E5E7EB] px-4 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-30">
+      <div className="flex-1 min-w-0 flex flex-col glass-3d-stage">
+        {/* Contextual Frosted Header */}
+        <header className="sticky top-0 lg:top-3 z-30 mx-3 sm:mx-4 lg:mx-6 mt-3 h-14 sm:h-16 glass-panel-strong rounded-2xl px-4 lg:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="p-2 -ml-2 text-[#4B5563] hover:text-[#111827] lg:hidden shrink-0"
+              className="p-2 -ml-2 text-[#334155] hover:text-[#0F172A] lg:hidden shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-[#6B7280] hidden sm:inline truncate">
+              <span className="text-[#52637A] hidden sm:inline truncate">
                 {profile?.businessName || t.brand}
               </span>
-              <span className="text-[#D1D5DB] hidden sm:inline" aria-hidden="true">
+              <span className="text-[#94A3B8] hidden sm:inline" aria-hidden="true">
                 /
               </span>
-              <span className="font-medium text-[#111827] truncate">{currentNavLabel}</span>
+              <span className="font-semibold text-[#0F172A] truncate">{currentNavLabel}</span>
             </div>
           </div>
 
@@ -300,10 +347,10 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
               aria-label="Filter active shop"
               value={selectedShopId}
               onChange={(e) => handleShopChange(e.target.value)}
-              className={`px-3 py-1.5 text-xs sm:text-sm font-medium border rounded-md focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132] max-w-[180px] sm:max-w-[240px] ${
+              className={`px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl max-w-[180px] sm:max-w-[240px] glass-input ${
                 selectedShopId !== 'all'
-                  ? 'bg-[#ECF5F0] text-[#0F5132] border-[#0F5132]/40'
-                  : 'bg-[#F8F9FA] text-[#111827] border-[#D1D5DB]'
+                  ? 'text-[#0F5132] ring-1 ring-[#0F5132]/30'
+                  : 'text-[#0F172A]'
               }`}
             >
               <option value="all">{t.common.allShops}</option>
@@ -317,33 +364,33 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
         </header>
 
         {/* Viewport Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 max-w-[1440px] w-full mx-auto">
           {streamError && (
             <div
               role="alert"
-              className="mb-6 px-4 py-3 bg-[#FEF2F2] border border-[#FECACA] rounded-md text-sm text-[#991B1B]"
+              className="mb-6 px-4 py-3 bg-[#FEF2F2]/80 backdrop-blur-md border border-[#FECACA] rounded-xl text-sm text-[#991B1B]"
             >
               {streamError}
             </div>
           )}
           {loading ? (
             <div className="space-y-6 animate-pulse">
-              <div className="h-8 w-48 bg-[#E5E7EB] rounded" />
+              <div className="h-8 w-48 glass-panel-subtle rounded-xl" />
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="h-24 bg-white border border-[#E5E7EB] rounded-lg" />
+                  <div key={i} className="h-24 glass-panel rounded-2xl" />
                 ))}
               </div>
-              <div className="h-72 bg-white border border-[#E5E7EB] rounded-lg" />
+              <div className="h-72 glass-panel rounded-2xl" />
             </div>
           ) : (
             <>
               {isSuspended && view !== 'billing' ? (
-                <div className="bg-white border border-[#FECACA] rounded-lg p-8 max-w-lg">
+                <div className="glass-panel rounded-2xl p-8 max-w-lg border-[#FECACA]">
                   <h2 className="text-lg font-semibold font-display text-[#991B1B]">
                     {language === 'bn' ? 'অ্যাকাউন্ট সাময়িকভাবে স্থগিত' : 'Account temporarily suspended'}
                   </h2>
-                  <p className="mt-2 text-sm text-[#4B5563]">
+                  <p className="mt-2 text-sm text-[#334155]">
                     {language === 'bn'
                       ? 'আপনার সাবস্ক্রিপশন মেয়াদ শেষ বা অ্যাকাউন্ট স্থগিত করা হয়েছে। চালু করতে প্ল্যান ও বিলিং থেকে রিনিউ রিকোয়েস্ট পাঠান।'
                       : 'Your workspace is currently paused. Please submit a renewal or upgrade request in Plans & Billing to reactivate access.'}
@@ -351,7 +398,7 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                   <button
                     type="button"
                     onClick={() => setView('billing')}
-                    className="mt-5 px-4 py-2 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26]"
+                    className="mt-5 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl"
                   >
                     {t.nav.billing}
                   </button>
@@ -376,8 +423,18 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                       language={language}
                       t={t}
                       loadingSample={loadingSample}
+                      loadingHardware={loadingHardware}
+                      hasHardwareShop={hasHardwareShop}
                       onLoadSample={handleLoadSample}
-                      onNavigate={handleSelectView}
+                      onLoadHardwareShop={handleLoadHardwareShop}
+                      onNavigate={(next) => {
+                        if (next === 'sales') setSalesTab('invoices');
+                        handleSelectView(next);
+                      }}
+                      onOpenSalesReport={(tab) => {
+                        setSalesTab(tab);
+                        setView('sales');
+                      }}
                       onSelectShop={handleShopChange}
                       onOpenNewShop={() => {
                         setOpenCreateShopSignal((c) => c + 1);
@@ -393,9 +450,13 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                       inventory={inventory}
                       products={products}
                       currency={currency}
+                      language={language}
                       t={t}
                       openCreateSignal={openCreateShopSignal}
                       shopLimit={isSuperAdmin ? 999 : shopLimit}
+                      hasHardwareShop={hasHardwareShop}
+                      loadingHardware={loadingHardware}
+                      onLoadHardwareShop={handleLoadHardwareShop}
                       onUpgrade={() => setView('billing')}
                       onEnterShop={(id) => {
                         setSelectedShopId(id);
@@ -457,6 +518,7 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                   currency={currency}
                   language={language}
                   businessName={profile?.businessName || activeShopName}
+                  initialTab={salesTab}
                   t={t}
                   onNotify={notify}
                 />

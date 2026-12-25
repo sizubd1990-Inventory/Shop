@@ -932,6 +932,477 @@ export async function loadSampleWorkspace(uid: string): Promise<void> {
   }
 }
 
+// ---- Guarded One-Click Hardware Shop Demo Loader (covers every StockLedger module) ----
+export async function loadHardwareShopDemo(uid: string, businessName?: string): Promise<{ created: boolean; shopId?: string }> {
+  try {
+    const existingHw = await getDocs(
+      query(collection(db, 'shops'), where('ownerId', '==', uid), where('code', '==', 'HW-01'), limit(1)),
+    );
+    if (!existingHw.empty) {
+      return { created: false, shopId: existingHw.docs[0].id };
+    }
+
+    const batch1 = writeBatch(db);
+    const retailId = createSafeId('shop');
+    const godownId = createSafeId('shop');
+
+    batch1.set(doc(db, 'shops', retailId), {
+      ownerId: uid,
+      name: 'Padma Hardware & Tools',
+      code: 'HW-01',
+      type: 'retail',
+      location: 'Nawabpur Road, Dhaka',
+      managerName: 'Tariqul Islam',
+      phone: '01712-445501',
+      status: 'active',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch1.set(doc(db, 'shops', godownId), {
+      ownerId: uid,
+      name: 'Padma Hardware Godown',
+      code: 'HW-WH',
+      type: 'warehouse',
+      location: 'Keraniganj, Dhaka',
+      managerName: 'Mizanur Rahman',
+      phone: '01712-445502',
+      status: 'active',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    const pDefs: Array<{
+      id: string;
+      name: string;
+      sku: string;
+      category: string;
+      unit: string;
+      costPrice: number;
+      sellingPrice: number;
+      reorderLevel: number;
+      supplierName: string;
+      notes: string;
+      retailQty: number;
+      godownQty: number;
+      shelf: string;
+    }> = [
+      {
+        id: createSafeId('prod'),
+        name: 'Bosch GSB 550 Impact Drill',
+        sku: 'HW-DRL-550',
+        category: 'Power Tools',
+        unit: 'pcs',
+        costPrice: 3200,
+        sellingPrice: 4500,
+        reorderLevel: 5,
+        supplierName: 'Nawabpur Tools Importers',
+        notes: '550W heavy duty drill with chuck key',
+        retailQty: 8,
+        godownQty: 24,
+        shelf: 'PT-01',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'Makita 4" Angle Grinder',
+        sku: 'HW-GRN-100',
+        category: 'Power Tools',
+        unit: 'pcs',
+        costPrice: 2800,
+        sellingPrice: 3950,
+        reorderLevel: 6,
+        supplierName: 'Nawabpur Tools Importers',
+        notes: '850W disc grinder with guard',
+        retailQty: 7,
+        godownQty: 18,
+        shelf: 'PT-02',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'Stanley Claw Hammer 16oz',
+        sku: 'HW-HMR-16',
+        category: 'Hand Tools',
+        unit: 'pcs',
+        costPrice: 380,
+        sellingPrice: 620,
+        reorderLevel: 10,
+        supplierName: 'Nawabpur Tools Importers',
+        notes: 'Fiberglass anti-slip handle',
+        retailQty: 22,
+        godownQty: 60,
+        shelf: 'HT-03',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'Total Wrench Set (12pc)',
+        sku: 'HW-WRN-12',
+        category: 'Hand Tools',
+        unit: 'set',
+        costPrice: 950,
+        sellingPrice: 1450,
+        reorderLevel: 8,
+        supplierName: 'Nawabpur Tools Importers',
+        notes: '6mm to 22mm chrome vanadium',
+        retailQty: 14,
+        godownQty: 30,
+        shelf: 'HT-05',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'Berger Weather Coat Paint (4L)',
+        sku: 'HW-PNT-4L',
+        category: 'Paints & Chemicals',
+        unit: 'tin',
+        costPrice: 1650,
+        sellingPrice: 2150,
+        reorderLevel: 10,
+        supplierName: 'Bengal Hardware & Paints',
+        notes: 'Exterior emulsion base white',
+        retailQty: 4,
+        godownQty: 45,
+        shelf: 'PN-01',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'Wood Primer Sealer (1L)',
+        sku: 'HW-PRM-1L',
+        category: 'Paints & Chemicals',
+        unit: 'tin',
+        costPrice: 340,
+        sellingPrice: 480,
+        reorderLevel: 12,
+        supplierName: 'Bengal Hardware & Paints',
+        notes: 'Fast drying interior/exterior',
+        retailQty: 19,
+        godownQty: 50,
+        shelf: 'PN-04',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'UPVC Pressure Pipe 1" (10ft)',
+        sku: 'HW-PIP-01',
+        category: 'Plumbing',
+        unit: 'pcs',
+        costPrice: 240,
+        sellingPrice: 360,
+        reorderLevel: 20,
+        supplierName: 'Bengal Hardware & Paints',
+        notes: 'Grade-A schedule 80 pipe',
+        retailQty: 35,
+        godownQty: 120,
+        shelf: 'PL-01',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'Brass Gate Valve 3/4"',
+        sku: 'HW-VLV-34',
+        category: 'Plumbing',
+        unit: 'pcs',
+        costPrice: 420,
+        sellingPrice: 650,
+        reorderLevel: 10,
+        supplierName: 'Bengal Hardware & Paints',
+        notes: 'Heavy brass threaded valve',
+        retailQty: 3,
+        godownQty: 32,
+        shelf: 'PL-06',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'SS Drywall Screws 1.5" (Box)',
+        sku: 'HW-SCR-15',
+        category: 'Fasteners',
+        unit: 'box',
+        costPrice: 190,
+        sellingPrice: 290,
+        reorderLevel: 25,
+        supplierName: 'Nawabpur Tools Importers',
+        notes: '500pcs stainless box pack',
+        retailQty: 0,
+        godownQty: 40,
+        shelf: 'FN-02',
+      },
+      {
+        id: createSafeId('prod'),
+        name: 'Heavy Duty Padlock 50mm',
+        sku: 'HW-LCK-50',
+        category: 'Fasteners',
+        unit: 'pcs',
+        costPrice: 260,
+        sellingPrice: 420,
+        reorderLevel: 12,
+        supplierName: 'Nawabpur Tools Importers',
+        notes: 'Hardened shackle with 3 keys',
+        retailQty: 16,
+        godownQty: 48,
+        shelf: 'FN-08',
+      },
+    ];
+
+    pDefs.forEach((p) => {
+      batch1.set(doc(db, 'products', p.id), {
+        ownerId: uid,
+        name: p.name,
+        sku: p.sku,
+        category: p.category,
+        unit: p.unit,
+        costPrice: p.costPrice,
+        sellingPrice: p.sellingPrice,
+        reorderLevel: p.reorderLevel,
+        supplierName: p.supplierName,
+        notes: p.notes,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    batch1.set(doc(db, 'suppliers', createSafeId('sup')), {
+      ownerId: uid,
+      name: 'Nawabpur Tools Importers',
+      contactPerson: 'Kamal Hossain',
+      phone: '01819-330011',
+      address: '24 Nawabpur Road, Dhaka',
+      category: 'Power Tools',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch1.set(doc(db, 'suppliers', createSafeId('sup')), {
+      ownerId: uid,
+      name: 'Bengal Hardware & Paints',
+      contactPerson: 'Sohel Rana',
+      phone: '01911-880022',
+      address: 'Tejgaon Industrial Area, Dhaka',
+      category: 'Paints & Chemicals',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    // Commit parent shops, products, and suppliers first for rules exists() checks
+    await batch1.commit();
+
+    const batch2 = writeBatch(db);
+
+    // Inventory for both retail shop and godown
+    pDefs.forEach((p) => {
+      batch2.set(doc(db, 'inventory', getInventoryDocId(retailId, p.id)), {
+        ownerId: uid,
+        shopId: retailId,
+        productId: p.id,
+        quantity: p.retailQty,
+        reorderLevel: p.reorderLevel,
+        shelfLocation: p.shelf,
+        updatedAt: serverTimestamp(),
+      });
+      batch2.set(doc(db, 'inventory', getInventoryDocId(godownId, p.id)), {
+        ownerId: uid,
+        shopId: godownId,
+        productId: p.id,
+        quantity: p.godownQty,
+        reorderLevel: p.reorderLevel * 2,
+        shelfLocation: `WH-${p.shelf}`,
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    // Staff / Employees
+    const biz = clamp(businessName || 'Padma Hardware & Tools', FIELD_LIMITS.businessNameMax) || 'Padma Hardware & Tools';
+    batch2.set(doc(db, 'staffMembers', createSafeId('staff')), {
+      ownerId: uid,
+      shopId: retailId,
+      shopName: 'Padma Hardware & Tools',
+      businessName: biz,
+      name: 'Tariqul Islam',
+      email: 'tariq.padmahw@example.com',
+      phone: '01712-445501',
+      role: 'manager',
+      status: 'active',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch2.set(doc(db, 'staffMembers', createSafeId('staff')), {
+      ownerId: uid,
+      shopId: retailId,
+      shopName: 'Padma Hardware & Tools',
+      businessName: biz,
+      name: 'Rashed Mia',
+      email: 'rashed.padmahw@example.com',
+      phone: '01712-445509',
+      role: 'cashier',
+      status: 'active',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    // Inter-shop transfers (1 completed, 1 pending for testing)
+    const [drill, grinder, hammer, wrench, paint, , pipe, valve, screws, lock] = pDefs;
+    batch2.set(doc(db, 'transfers', createSafeId('trf')), {
+      ownerId: uid,
+      fromShopId: godownId,
+      toShopId: retailId,
+      productId: drill.id,
+      quantity: 4,
+      status: 'completed',
+      referenceNo: 'TRF-HW-101',
+      note: 'Restocked power tools display',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch2.set(doc(db, 'transfers', createSafeId('trf')), {
+      ownerId: uid,
+      fromShopId: godownId,
+      toShopId: retailId,
+      productId: paint.id,
+      quantity: 10,
+      status: 'pending',
+      referenceNo: 'TRF-HW-102',
+      note: 'Urgent refill for low-stock paint',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    // Ledger movements covering all 6 movement types
+    const movSeeds: Array<{
+      shopId: string;
+      targetShopId?: string;
+      prod: (typeof pDefs)[number];
+      type: MovementType;
+      delta: number;
+      prev: number;
+      next: number;
+      unitPrice: number;
+      ref: string;
+      note: string;
+    }> = [
+      { shopId: godownId, prod: drill, type: 'stock_in', delta: 24, prev: 0, next: 24, unitPrice: drill.costPrice, ref: 'PO-HW-01', note: 'Opening drill shipment' },
+      { shopId: godownId, targetShopId: retailId, prod: drill, type: 'transfer_out', delta: -4, prev: 28, next: 24, unitPrice: drill.costPrice, ref: 'TRF-HW-101', note: 'Sent to HW-01 retail' },
+      { shopId: retailId, targetShopId: godownId, prod: drill, type: 'transfer_in', delta: 4, prev: 4, next: 8, unitPrice: drill.costPrice, ref: 'TRF-HW-101', note: 'Received from HW-WH' },
+      { shopId: retailId, prod: hammer, type: 'sale', delta: -5, prev: 27, next: 22, unitPrice: hammer.sellingPrice, ref: 'INV-HW-1001', note: 'Counter cash sale' },
+      { shopId: retailId, prod: valve, type: 'return', delta: 1, prev: 2, next: 3, unitPrice: valve.sellingPrice, ref: 'RET-HW-01', note: 'Size exchange return' },
+      { shopId: retailId, prod: screws, type: 'adjustment', delta: -3, prev: 3, next: 0, unitPrice: screws.costPrice, ref: 'ADJ-HW-01', note: 'Damaged box write-off' },
+    ];
+    movSeeds.forEach((m) => {
+      const payload: Record<string, unknown> = {
+        ownerId: uid,
+        shopId: m.shopId,
+        productId: m.prod.id,
+        type: m.type,
+        quantityDelta: m.delta,
+        previousQty: m.prev,
+        newQty: m.next,
+        unitPrice: m.unitPrice,
+        totalAmount: Math.abs(m.delta) * m.unitPrice,
+        referenceNo: m.ref,
+        note: m.note,
+        createdAt: serverTimestamp(),
+      };
+      if (m.targetShopId) payload.targetShopId = m.targetShopId;
+      batch2.set(doc(db, 'stockMovements', createSafeId('mov')), payload);
+    });
+
+    // 6 Sales Invoices across all payment methods (Cash, bKash, Nagad, Card, Bank, Due)
+    const saleSeeds: Array<{
+      invoiceNo: string;
+      customerName: string;
+      paymentMethod: PaymentMethod;
+      note: string;
+      items: Array<{ prod: (typeof pDefs)[number]; qty: number }>;
+    }> = [
+      {
+        invoiceNo: 'INV-HW-1001',
+        customerName: 'Walk-in customer',
+        paymentMethod: 'cash',
+        note: 'Retail counter sale',
+        items: [
+          { prod: hammer, qty: 5 },
+          { prod: lock, qty: 3 },
+        ],
+      },
+      {
+        invoiceNo: 'INV-HW-1002',
+        customerName: 'Hasan Electrician',
+        paymentMethod: 'bkash',
+        note: 'Paid via bKash merchant',
+        items: [{ prod: drill, qty: 1 }],
+      },
+      {
+        invoiceNo: 'INV-HW-1003',
+        customerName: 'Sadia Interiors',
+        paymentMethod: 'nagad',
+        note: 'Exterior paint order',
+        items: [{ prod: paint, qty: 3 }],
+      },
+      {
+        invoiceNo: 'INV-HW-1004',
+        customerName: 'City Plumbing Works',
+        paymentMethod: 'card',
+        note: 'POS card payment',
+        items: [
+          { prod: pipe, qty: 10 },
+          { prod: valve, qty: 4 },
+        ],
+      },
+      {
+        invoiceNo: 'INV-HW-1005',
+        customerName: 'Rahim Construction',
+        paymentMethod: 'due',
+        note: 'Balance promised in 7 days',
+        items: [
+          { prod: grinder, qty: 2 },
+          { prod: wrench, qty: 2 },
+        ],
+      },
+      {
+        invoiceNo: 'INV-HW-1006',
+        customerName: 'Karim Builders',
+        paymentMethod: 'due',
+        note: 'Site tools on credit',
+        items: [
+          { prod: drill, qty: 1 },
+          { prod: pipe, qty: 8 },
+        ],
+      },
+    ];
+
+    saleSeeds.forEach((s) => {
+      const saleId = createSafeId('sale');
+      let totalAmount = 0;
+      let itemsCount = 0;
+      s.items.forEach((line) => {
+        const lineTotal = line.qty * line.prod.sellingPrice;
+        totalAmount += lineTotal;
+        itemsCount += line.qty;
+        batch2.set(doc(db, 'sales', saleId, 'items', createSafeId('li')), {
+          ownerId: uid,
+          productId: line.prod.id,
+          productName: line.prod.name,
+          sku: line.prod.sku,
+          quantity: line.qty,
+          unitPrice: line.prod.sellingPrice,
+          lineTotal,
+        });
+      });
+
+      batch2.set(doc(db, 'sales', saleId), {
+        ownerId: uid,
+        shopId: retailId,
+        invoiceNo: s.invoiceNo,
+        customerName: s.customerName,
+        paymentMethod: s.paymentMethod,
+        itemsCount,
+        totalAmount,
+        note: s.note,
+        createdAt: serverTimestamp(),
+      });
+    });
+
+    await batch2.commit();
+    return { created: true, shopId: retailId };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'hardware-shop-seed');
+  }
+}
+
 // ---- SaaS Plan Requests ----
 export interface PlanRequestInput {
   businessName: string;

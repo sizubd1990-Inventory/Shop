@@ -5,25 +5,41 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import {
+  AlertTriangle,
   ArrowLeftRight,
   ChevronRight,
+  CreditCard,
+  Package,
   Plus,
   ReceiptText,
   SlidersHorizontal,
+  TrendingUp,
+  Truck,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import { formatMoney, formatNumber, formatTimestamp } from '../../lib/format';
 import type { Translations } from '../../lib/i18n';
+import {
+  getPaletteColor,
+  MOVEMENT_COLORS,
+  PAYMENT_COLORS,
+} from '../../lib/reportColors';
 import type {
   AppView,
   CurrencyCode,
   InventoryItem,
   LanguageCode,
+  PaymentMethod,
   PlanTier,
   Product,
   Sale,
@@ -52,8 +68,12 @@ interface OverviewViewProps {
   language: LanguageCode;
   t: Translations;
   loadingSample: boolean;
+  loadingHardware?: boolean;
+  hasHardwareShop?: boolean;
   onLoadSample: () => Promise<void>;
+  onLoadHardwareShop?: () => Promise<void>;
   onNavigate: (view: AppView) => void;
+  onOpenSalesReport?: (tab: 'invoices' | 'daily' | 'due') => void;
   onSelectShop: (shopId: string) => void;
   onOpenNewShop: () => void;
 }
@@ -75,8 +95,12 @@ export function OverviewView({
   language,
   t,
   loadingSample,
+  loadingHardware,
+  hasHardwareShop,
   onLoadSample,
+  onLoadHardwareShop,
   onNavigate,
+  onOpenSalesReport,
   onSelectShop,
   onOpenNewShop,
 }: OverviewViewProps) {
@@ -165,7 +189,8 @@ export function OverviewView({
       cur.skus += 1;
       map.set(inv.shopId, cur);
     });
-    return shops.map((s) => {
+    const maxVal = Math.max(1, ...shops.map((s) => map.get(s.id)?.value || 0));
+    return shops.map((s, idx) => {
       const st = map.get(s.id) || { units: 0, value: 0, skus: 0 };
       return {
         shop: s,
@@ -174,6 +199,8 @@ export function OverviewView({
         units: st.units,
         skus: st.skus,
         value: Math.round(st.value),
+        sharePct: Math.round((st.value / maxVal) * 100),
+        color: getPaletteColor(idx),
       };
     });
   }, [shops, inventory, productMap]);
@@ -207,29 +234,61 @@ export function OverviewView({
     }));
   }, [scopedSales, bn]);
 
+  const paymentReport = useMemo(() => {
+    const totals = new Map<PaymentMethod, number>();
+    scopedSales.forEach((s) => {
+      totals.set(s.paymentMethod, (totals.get(s.paymentMethod) || 0) + s.totalAmount);
+    });
+    const grand = Array.from(totals.values()).reduce((a, b) => a + b, 0);
+    return (Object.keys(PAYMENT_COLORS) as PaymentMethod[])
+      .map((method) => {
+        const value = Math.round(totals.get(method) || 0);
+        return {
+          method,
+          label: bn ? PAYMENT_COLORS[method].labelBn : PAYMENT_COLORS[method].labelEn,
+          value,
+          pct: grand > 0 ? Math.round((value / grand) * 100) : 0,
+          color: PAYMENT_COLORS[method].color,
+        };
+      })
+      .filter((row) => row.value > 0)
+      .sort((a, b) => b.value - a.value);
+  }, [scopedSales, bn]);
+
+  const categoryReport = useMemo(() => {
+    const totals = new Map<string, { value: number; units: number }>();
+    scopedInventory.forEach((inv) => {
+      const prod = productMap.get(inv.productId);
+      if (!prod) return;
+      const cat = prod.category || (bn ? 'অন্যান্য' : 'Other');
+      const cur = totals.get(cat) || { value: 0, units: 0 };
+      cur.value += inv.quantity * prod.costPrice;
+      cur.units += inv.quantity;
+      totals.set(cat, cur);
+    });
+    const rows = Array.from(totals.entries())
+      .map(([category, st]) => ({ category, value: Math.round(st.value), units: st.units }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
+    const grand = rows.reduce((a, b) => a + b.value, 0);
+    return rows.map((row, idx) => ({
+      ...row,
+      pct: grand > 0 ? Math.round((row.value / grand) * 100) : 0,
+      color: getPaletteColor(idx + 1),
+    }));
+  }, [scopedInventory, productMap, bn]);
+
   const typeLabel = (val: ShopType) =>
     val === 'warehouse' ? t.shops.warehouse : val === 'online' ? t.shops.online : t.shops.retail;
 
-  const movementLabel = (type: StockMovement['type']) => {
-    const labels: Record<StockMovement['type'], { en: string; bn: string }> = {
-      stock_in: { en: 'Stock in', bn: 'স্টক ইন' },
-      sale: { en: 'Sale', bn: 'বিক্রয়' },
-      transfer_out: { en: 'Transfer out', bn: 'ট্রান্সফার আউট' },
-      transfer_in: { en: 'Transfer in', bn: 'ট্রান্সফার ইন' },
-      adjustment: { en: 'Adjustment', bn: 'অ্যাডজাস্ট' },
-      return: { en: 'Return', bn: 'রিটার্ন' },
-    };
-    return bn ? labels[type].bn : labels[type].en;
-  };
-
   if (shops.length === 0 && products.length === 0) {
     return (
-      <div className="bg-white border border-[#E5E7EB] rounded-lg p-8 sm:p-12 max-w-3xl">
-        <p className="text-xs font-medium text-[#0F5132]">
+      <div className="glass-panel glass-enter rounded-3xl p-8 sm:p-12 max-w-3xl">
+        <p className="text-xs font-semibold text-[#0F5132]">
           {businessName || t.brand}
         </p>
         <h1
-          className="mt-2 text-2xl sm:text-3xl font-semibold font-display text-[#111827] tracking-tight"
+          className="mt-2 text-2xl sm:text-3xl font-semibold font-display text-[#0F172A] tracking-tight"
           style={{ textWrap: 'balance' }}
         >
           {t.overview.emptyTitle}
@@ -242,7 +301,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={onOpenNewShop}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] transition-colors whitespace-nowrap shrink-0"
+            className="glass-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             {t.overview.createFirstShop}
@@ -251,27 +310,43 @@ export function OverviewView({
             type="button"
             onClick={onLoadSample}
             disabled={loadingSample}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            className="glass-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             {loadingSample ? t.common.loadingSample : t.common.loadSample}
           </button>
+          {onLoadHardwareShop && !hasHardwareShop && (
+            <button
+              type="button"
+              onClick={() => void onLoadHardwareShop()}
+              disabled={loadingHardware}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#1D4ED8] bg-[#EFF6FF]/75 backdrop-blur-md border border-[#BFDBFE] rounded-xl hover:bg-[#DBEAFE]/80 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
+            >
+              {loadingHardware
+                ? bn
+                  ? 'তৈরি হচ্ছে...'
+                  : 'Setting up...'
+                : bn
+                  ? 'হার্ডওয়্যার শপ তৈরি করুন'
+                  : 'Setup Hardware Shop'}
+            </button>
+          )}
         </div>
 
-        <div className="mt-10 pt-6 border-t border-[#E5E7EB] grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
+        <div className="mt-10 pt-6 border-t border-white/60 grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
           <div>
-            <p className="font-mono text-xs text-[#6B7280]">01</p>
+            <p className="font-mono text-xs font-semibold text-[#0F5132]">01</p>
             <p className="mt-1 font-medium text-[#111827]">
               {bn ? 'দোকান ও গোডাউন যোগ করুন' : 'Add shops & warehouses'}
             </p>
           </div>
           <div>
-            <p className="font-mono text-xs text-[#6B7280]">02</p>
+            <p className="font-mono text-xs font-semibold text-[#2563EB]">02</p>
             <p className="mt-1 font-medium text-[#111827]">
               {bn ? 'পণ্য ও ক্রয়-বিক্রয় মূল্য দিন' : 'Register products & prices'}
             </p>
           </div>
           <div>
-            <p className="font-mono text-xs text-[#6B7280]">03</p>
+            <p className="font-mono text-xs font-semibold text-[#0D9488]">03</p>
             <p className="mt-1 font-medium text-[#111827]">
               {bn ? 'স্টক, ট্রান্সফার ও বিক্রয় দেখুন' : 'Track stock, transfers & sales'}
             </p>
@@ -324,7 +399,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('inventory')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#111827] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F766E] bg-[#F0FDFA]/70 backdrop-blur-md border border-white/80 rounded-xl shadow-[0_6px_16px_-10px_rgba(13,148,136,0.35)] hover:bg-[#CCFBF1]/80 transition-all whitespace-nowrap shrink-0"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             {t.overview.quickAdjust}
@@ -332,7 +407,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('transfers')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#111827] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1D4ED8] bg-[#EFF6FF]/70 backdrop-blur-md border border-white/80 rounded-xl shadow-[0_6px_16px_-10px_rgba(37,99,235,0.35)] hover:bg-[#DBEAFE]/80 transition-all whitespace-nowrap shrink-0"
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
             {t.overview.quickTransfer}
@@ -340,7 +415,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('sales')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#0F5132] rounded-md hover:bg-[#0B3E26] transition-colors whitespace-nowrap shrink-0"
+            className="glass-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl whitespace-nowrap shrink-0"
           >
             <ReceiptText className="w-3.5 h-3.5" />
             {t.overview.quickSale}
@@ -348,42 +423,70 @@ export function OverviewView({
         </div>
       </div>
 
-      {/* Primary KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-[#E5E7EB] rounded-lg divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]">
-        <div className="p-5 sm:p-6">
-          <p className="text-xs font-medium text-[#6B7280]">{t.overview.totalInventoryValue}</p>
-          <p className="mt-2 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight text-[#111827]">
+      {/* Primary KPI Strip with Semantic Colors */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-3d-card glass-enter rounded-2xl overflow-hidden">
+        <div className="p-5 sm:p-6 border-b lg:border-b-0 border-white/55">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#334155]">{t.overview.totalInventoryValue}</p>
+            <div className="w-8 h-8 rounded-xl bg-[#0F5132]/12 text-[#0F5132] flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight text-[#0F5132]">
             {formatMoney(metrics.costValue, currency)}
           </p>
-          <p className="mt-1.5 text-xs text-[#6B7280] font-mono tabular-nums">
+          <p className="mt-1.5 text-xs text-[#52637A] font-mono tabular-nums">
             {bn ? 'বিক্রয় মূল্য' : 'Retail'}: {formatMoney(metrics.retailValue, currency)}
           </p>
         </div>
 
-        <div className="p-5 sm:p-6 border-l border-[#E5E7EB] lg:border-l-0">
-          <p className="text-xs font-medium text-[#6B7280]">{t.overview.totalSales}</p>
-          <p className="mt-2 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight text-[#0F5132]">
+        <div className="p-5 sm:p-6 border-b lg:border-b-0 border-l border-white/55">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#334155]">{t.overview.totalSales}</p>
+            <div className="w-8 h-8 rounded-xl bg-[#2563EB]/12 text-[#2563EB] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight text-[#1D4ED8]">
             {formatMoney(metrics.totalSalesRevenue, currency)}
           </p>
-          <p className="mt-1.5 text-xs text-[#6B7280] font-mono tabular-nums">
+          <p className="mt-1.5 text-xs text-[#52637A] font-mono tabular-nums">
             {bn ? 'আজ' : 'Today'}: {formatMoney(metrics.todaySales, currency)} · {scopedSales.length}
           </p>
         </div>
 
-        <div className="p-5 sm:p-6">
-          <p className="text-xs font-medium text-[#6B7280]">{t.overview.totalUnits}</p>
-          <p className="mt-2 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight text-[#111827]">
+        <div className="p-5 sm:p-6 lg:border-l border-white/55">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#334155]">{t.overview.totalUnits}</p>
+            <div className="w-8 h-8 rounded-xl bg-[#0D9488]/12 text-[#0D9488] flex items-center justify-center shrink-0">
+              <Package className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="mt-2.5 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight text-[#0F766E]">
             {formatNumber(metrics.totalUnits)}
           </p>
-          <p className="mt-1.5 text-xs text-[#6B7280] font-mono tabular-nums">
+          <p className="mt-1.5 text-xs text-[#52637A] font-mono tabular-nums">
             {metrics.activeShopsCount} {bn ? 'সক্রিয় দোকান' : 'active'} · {products.length} SKUs
           </p>
         </div>
 
-        <div className="p-5 sm:p-6 border-l border-[#E5E7EB] lg:border-l-0">
-          <p className="text-xs font-medium text-[#6B7280]">{t.overview.lowStockAlerts}</p>
+        <div className="p-5 sm:p-6 border-l border-white/55">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#334155]">{t.overview.lowStockAlerts}</p>
+            <div
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                metrics.outOfStockCount > 0
+                  ? 'bg-[#DC2626]/12 text-[#B91C1C]'
+                  : metrics.lowStock.length > 0
+                    ? 'bg-[#FFFBEB] text-[#D97706]'
+                    : 'bg-[#ECF5F0] text-[#15803D]'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+          </div>
           <p
-            className={`mt-2 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight ${
+            className={`mt-2.5 text-2xl sm:text-[26px] font-semibold font-mono tabular-nums tracking-tight ${
               metrics.outOfStockCount > 0
                 ? 'text-[#B91C1C]'
                 : metrics.lowStock.length > 0
@@ -405,23 +508,23 @@ export function OverviewView({
 
       {/* Analytics + Shops Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-lg p-6 flex flex-col">
+        <div className="lg:col-span-7 glass-panel glass-3d-card glass-enter rounded-2xl p-6 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <h2 className="text-sm font-semibold font-display text-[#111827]">
+            <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {chartTab === 'stock'
                 ? t.overview.stockByShop
                 : bn
                   ? 'গত ৭ দিনের বিক্রয়'
                   : 'Last 7 days sales'}
             </h2>
-            <div className="inline-flex items-center p-1 bg-[#F3F4F6] rounded-md">
+            <div className="inline-flex items-center p-1 glass-panel-subtle rounded-xl">
               <button
                 type="button"
                 onClick={() => setChartTab('stock')}
-                className={`px-3 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   chartTab === 'stock'
-                    ? 'bg-white text-[#111827]'
-                    : 'text-[#6B7280] hover:text-[#111827]'
+                    ? 'bg-white/90 text-[#0F5132] shadow-sm'
+                    : 'text-[#52637A] hover:text-[#0F172A]'
                 }`}
               >
                 {bn ? 'স্টক মূল্য' : 'Stock value'}
@@ -429,10 +532,10 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => setChartTab('sales')}
-                className={`px-3 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   chartTab === 'sales'
-                    ? 'bg-white text-[#111827]'
-                    : 'text-[#6B7280] hover:text-[#111827]'
+                    ? 'bg-white/90 text-[#1D4ED8] shadow-sm'
+                    : 'text-[#52637A] hover:text-[#0F172A]'
                 }`}
               >
                 {bn ? 'বিক্রয় ট্রেন্ড' : 'Sales trend'}
@@ -464,23 +567,28 @@ export function OverviewView({
                         (payload?.[0]?.payload as { fullName?: string })?.fullName || ''
                       }
                       contentStyle={{
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #E5E7EB',
-                        borderRadius: '6px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                        backdropFilter: 'blur(16px)',
+                        border: '1px solid rgba(255, 255, 255, 0.9)',
+                        borderRadius: '12px',
+                        boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
                         fontSize: '12px',
                       }}
                     />
                     <Bar
                       dataKey="value"
-                      fill="#0F5132"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={52}
+                      radius={[5, 5, 0, 0]}
+                      maxBarSize={54}
                       cursor="pointer"
                       onClick={(data) => {
                         const target = (data as { payload?: { shop?: Shop } })?.payload?.shop;
                         if (target) onSelectShop(target.id);
                       }}
-                    />
+                    >
+                      {shopBreakdown.map((entry) => (
+                        <Cell key={entry.shop.id} fill={entry.color} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -492,9 +600,9 @@ export function OverviewView({
               <ResponsiveContainer width="100%" height={260}>
                 <AreaChart data={salesTrendData} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
                   <defs>
-                    <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0F5132" stopOpacity={0.18} />
-                      <stop offset="95%" stopColor="#0F5132" stopOpacity={0} />
+                    <linearGradient id="salesBlueFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#2563EB" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#2563EB" stopOpacity={0.01} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
@@ -513,19 +621,22 @@ export function OverviewView({
                   <Tooltip
                     formatter={(val) => [formatMoney(Number(val), currency), bn ? 'বিক্রয়' : 'Sales']}
                     contentStyle={{
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid #E5E7EB',
-                      borderRadius: '6px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                        backdropFilter: 'blur(16px)',
+                        border: '1px solid rgba(255, 255, 255, 0.9)',
+                        borderRadius: '12px',
+                        boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
                       fontSize: '12px',
                     }}
                   />
                   <Area
                     type="monotone"
                     dataKey="revenue"
-                    stroke="#0F5132"
-                    strokeWidth={2}
+                    stroke="#2563EB"
+                    strokeWidth={2.5}
                     fillOpacity={1}
-                    fill="url(#salesFill)"
+                    fill="url(#salesBlueFill)"
+                    activeDot={{ r: 5, fill: '#2563EB', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -533,52 +644,85 @@ export function OverviewView({
           </div>
         </div>
 
-        {/* Shops Quick Switch List */}
-        <div className="lg:col-span-5 bg-white border border-[#E5E7EB] rounded-lg flex flex-col overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold font-display text-[#111827]">
+        {/* Shops Quick Switch List with Matching Color Key */}
+        <div className="lg:col-span-5 glass-panel glass-3d-card glass-enter rounded-2xl flex flex-col overflow-hidden">
+          <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {bn ? 'আপনার দোকানসমূহ' : 'Your shops'}
             </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('shops')}
-              className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
-            >
-              {bn ? 'ম্যানেজ' : 'Manage'}
-            </button>
+            <div className="flex items-center gap-3">
+              {onLoadHardwareShop && !hasHardwareShop && (
+                <button
+                  type="button"
+                  disabled={loadingHardware}
+                  onClick={() => void onLoadHardwareShop()}
+                  className="text-xs font-medium text-[#1D4ED8] hover:underline disabled:opacity-50 whitespace-nowrap shrink-0"
+                >
+                  {loadingHardware
+                    ? bn
+                      ? 'তৈরি হচ্ছে...'
+                      : 'Creating...'
+                    : bn
+                      ? '+ হার্ডওয়্যার শপ'
+                      : '+ Hardware Shop'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('shops')}
+                className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+              >
+                {bn ? 'ম্যানেজ' : 'Manage'}
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 divide-y divide-[#E5E7EB]">
-            {shopBreakdown.slice(0, 5).map(({ shop, units, value }) => {
+          <div className="flex-1 divide-y divide-white/45">
+            {shopBreakdown.slice(0, 5).map(({ shop, units, value, sharePct, color }) => {
               const isActive = selectedShopId === shop.id;
               return (
                 <button
                   key={shop.id}
                   type="button"
                   onClick={() => onSelectShop(isActive ? 'all' : shop.id)}
-                  className={`w-full px-6 py-3.5 flex items-center justify-between gap-3 text-left transition-colors ${
-                    isActive ? 'bg-[#ECF5F0]' : 'hover:bg-[#F8F9FA]'
+                  className={`w-full px-6 py-3.5 text-left transition-colors ${
+                    isActive ? 'bg-[#0F5132]/10' : 'hover:bg-white/45'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#111827] truncate">{shop.name}</p>
-                    <p className="text-xs text-[#6B7280] mt-0.5 truncate">
-                      <span className="font-mono">{shop.code}</span> · {typeLabel(shop.type)} ·{' '}
-                      <span className={shop.status === 'active' ? 'text-[#15803D]' : 'text-[#6B7280]'}>
-                        {shop.status === 'active' ? t.common.active : t.common.inactive}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 text-right">
-                    <div>
-                      <p className="text-xs font-semibold font-mono tabular-nums text-[#111827]">
-                        {formatMoney(value, currency)}
-                      </p>
-                      <p className="text-[11px] font-mono tabular-nums text-[#6B7280]">
-                        {formatNumber(units)} {t.common.units}
-                      </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-sm shrink-0"
+                        style={{ backgroundColor: color }}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[#111827] truncate">{shop.name}</p>
+                        <p className="text-xs text-[#6B7280] mt-0.5 truncate">
+                          <span className="font-mono">{shop.code}</span> · {typeLabel(shop.type)} ·{' '}
+                          <span className={shop.status === 'active' ? 'text-[#15803D]' : 'text-[#6B7280]'}>
+                            {shop.status === 'active' ? t.common.active : t.common.inactive}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-[#9CA3AF]" />
+                    <div className="flex items-center gap-2 shrink-0 text-right">
+                      <div>
+                        <p className="text-xs font-semibold font-mono tabular-nums text-[#111827]">
+                          {formatMoney(value, currency)}
+                        </p>
+                        <p className="text-[11px] font-mono tabular-nums text-[#6B7280]">
+                          {formatNumber(units)} {t.common.units}
+                        </p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-[#9CA3AF]" />
+                    </div>
+                  </div>
+                  <div className="mt-2.5 h-1.5 w-full bg-white/55 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${Math.max(value > 0 ? 4 : 0, sharePct)}%`, backgroundColor: color }}
+                    />
                   </div>
                 </button>
               );
@@ -592,28 +736,160 @@ export function OverviewView({
         </div>
       </div>
 
+      {/* Colorful Breakdown Reports: Payment Methods + Category Stock */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="lg:col-span-6 glass-panel glass-3d-card glass-enter rounded-2xl p-6 flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 className="text-sm font-semibold font-display text-[#0F172A]">
+              {bn ? 'পেমেন্ট মাধ্যম অনুযায়ী বিক্রয়' : 'Sales by payment method'}
+            </h2>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => (onOpenSalesReport ? onOpenSalesReport('daily') : onNavigate('sales'))}
+                className="text-xs font-medium text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
+              >
+                {bn ? 'দৈনিক রিপোর্ট' : 'Daily report'}
+              </button>
+              <button
+                type="button"
+                onClick={() => (onOpenSalesReport ? onOpenSalesReport('due') : onNavigate('sales'))}
+                className="text-xs font-medium text-[#B45309] hover:underline whitespace-nowrap shrink-0"
+              >
+                {bn ? 'বাকি রিপোর্ট' : 'Due report'}
+              </button>
+            </div>
+          </div>
+
+          {paymentReport.length === 0 ? (
+            <div className="flex-1 min-h-[200px] flex items-center justify-center text-sm text-[#6B7280]">
+              {t.sales.emptyTitle}
+            </div>
+          ) : (
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="h-[200px] w-full">
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie
+                      data={paymentReport}
+                      dataKey="value"
+                      nameKey="label"
+                      innerRadius={52}
+                      outerRadius={80}
+                      paddingAngle={2}
+                      stroke="none"
+                    >
+                      {paymentReport.map((entry) => (
+                        <Cell key={entry.method} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val) => [formatMoney(Number(val), currency), bn ? 'বিক্রয়' : 'Sales']}
+                      contentStyle={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                        backdropFilter: 'blur(16px)',
+                        border: '1px solid rgba(255, 255, 255, 0.9)',
+                        borderRadius: '12px',
+                        boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
+                        fontSize: '12px',
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="space-y-3">
+                {paymentReport.map((row) => (
+                  <div key={row.method} className="flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-sm shrink-0"
+                        style={{ backgroundColor: row.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium text-[#111827] truncate">{row.label}</span>
+                    </div>
+                    <div className="text-right font-mono tabular-nums shrink-0">
+                      <span className="font-semibold text-[#111827]">
+                        {formatMoney(row.value, currency)}
+                      </span>
+                      <span className="ml-2 text-[#6B7280]">{row.pct}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-6 glass-panel glass-3d-card glass-enter rounded-2xl p-6 flex flex-col">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2 className="text-sm font-semibold font-display text-[#0F172A]">
+              {bn ? 'ক্যাটাগরি অনুযায়ী স্টক মূল্য' : 'Stock value by category'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('products')}
+              className="text-xs font-medium text-[#0D9488] hover:underline whitespace-nowrap shrink-0"
+            >
+              {t.nav.products}
+            </button>
+          </div>
+
+          {categoryReport.length === 0 ? (
+            <div className="flex-1 min-h-[200px] flex items-center justify-center text-sm text-[#6B7280]">
+              {t.products.emptyTitle}
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col justify-center space-y-4">
+              {categoryReport.map((row) => (
+                <div key={row.category} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className="font-medium text-[#111827] truncate">{row.category}</span>
+                    <span className="font-mono tabular-nums text-[#4B5563] shrink-0">
+                      <strong className="text-[#111827] font-semibold">
+                        {formatMoney(row.value, currency)}
+                      </strong>{' '}
+                      · {row.pct}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full bg-white/55 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.max(row.value > 0 ? 4 : 0, row.pct)}%`,
+                        backgroundColor: row.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Operations Split: Activity + Reorder Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between gap-4">
-            <h2 className="text-sm font-semibold font-display text-[#111827]">
+        <div className="lg:col-span-7 glass-panel glass-3d-card glass-enter rounded-2xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-4">
+            <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {t.overview.recentMovements}
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('ledger')}
-              className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+              className="text-xs font-medium text-[#7C3AED] hover:underline whitespace-nowrap shrink-0"
             >
               {t.nav.ledger}
             </button>
           </div>
           {scopedMovements.length === 0 ? (
-            <p className="text-sm text-[#6B7280] px-6 py-10 text-center">{t.ledger.emptyTitle}</p>
+            <p className="text-sm text-[#52637A] px-6 py-10 text-center">{t.ledger.emptyTitle}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-[#E5E7EB] bg-[#F8F9FA] text-left text-xs font-medium text-[#6B7280]">
+                  <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#52637A]">
                     <th className="py-2.5 px-6">{t.sales.date}</th>
                     <th className="py-2.5 px-4">{t.inventory.shop}</th>
                     <th className="py-2.5 px-4">{t.inventory.product}</th>
@@ -622,27 +898,28 @@ export function OverviewView({
                     <th className="py-2.5 px-6 text-right">{t.ledger.balance}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-white/40">
                   {scopedMovements.map((m) => {
                     const shop = shopMap.get(m.shopId);
                     const prod = productMap.get(m.productId);
                     const isPositive = m.quantityDelta >= 0;
+                    const meta = MOVEMENT_COLORS[m.type];
                     return (
-                      <tr key={m.id} className="hover:bg-[#F8F9FA]/60 transition-colors">
+                      <tr key={m.id} className="hover:bg-white/40 transition-colors">
                         <td className="py-2.5 px-6 text-xs text-[#6B7280] whitespace-nowrap font-mono tabular-nums">
                           {formatTimestamp(m.createdAt, language)}
                         </td>
-                        <td className="py-2.5 px-4 text-[#111827] whitespace-nowrap">
+                        <td className="py-2.5 px-4 text-[#111827] font-mono text-xs whitespace-nowrap">
                           {shop?.code || m.shopId}
                         </td>
                         <td className="py-2.5 px-4 text-[#111827] truncate max-w-[180px]">
                           {prod?.name || m.productId}
                         </td>
-                        <td className="py-2.5 px-4 text-xs text-[#4B5563] whitespace-nowrap">
-                          {movementLabel(m.type)}
+                        <td className={`py-2.5 px-4 text-xs font-medium whitespace-nowrap ${meta.textClass}`}>
+                          {bn ? meta.labelBn : meta.labelEn}
                         </td>
                         <td
-                          className={`py-2.5 px-4 text-right font-mono tabular-nums font-medium whitespace-nowrap ${
+                          className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
                             isPositive ? 'text-[#15803D]' : 'text-[#B91C1C]'
                           }`}
                         >
@@ -661,94 +938,135 @@ export function OverviewView({
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold font-display text-[#111827]">
+          <div className="glass-panel glass-3d-card glass-enter rounded-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold font-display text-[#0F172A]">
                 {t.overview.lowStockQueue}
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('transfers')}
-                className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-[#D97706] hover:underline whitespace-nowrap shrink-0"
               >
                 {t.overview.quickTransfer}
               </button>
             </div>
             {metrics.lowStock.length === 0 ? (
-              <p className="text-sm text-[#6B7280] px-6 py-8 text-center">
+              <p className="text-sm text-[#15803D] px-6 py-8 text-center">
                 {bn ? 'সব পণ্য পর্যাপ্ত স্টকে আছে।' : 'All items above reorder level.'}
               </p>
             ) : (
-              <div className="divide-y divide-[#E5E7EB]">
-                {metrics.lowStock.slice(0, 5).map(({ inv, product, shop }) => (
-                  <div key={inv.id} className="px-6 py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#111827] truncate">{product.name}</p>
-                      <p className="text-xs text-[#6B7280] truncate font-mono">
-                        {shop.code} · {product.sku}
-                      </p>
+              <div className="divide-y divide-white/45">
+                {metrics.lowStock.slice(0, 5).map(({ inv, product, shop }) => {
+                  const isOut = inv.quantity === 0;
+                  const pct =
+                    inv.reorderLevel > 0
+                      ? Math.min(100, Math.round((inv.quantity / inv.reorderLevel) * 100))
+                      : 0;
+                  return (
+                    <div key={inv.id} className="px-6 py-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#111827] truncate">{product.name}</p>
+                          <p className="text-xs text-[#6B7280] truncate font-mono">
+                            {shop.code} · {product.sku}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p
+                            className={`text-sm font-semibold font-mono tabular-nums ${
+                              isOut ? 'text-[#B91C1C]' : 'text-[#B45309]'
+                            }`}
+                          >
+                            {formatNumber(inv.quantity)} {product.unit}
+                          </p>
+                          <p className="text-[11px] text-[#6B7280] font-mono tabular-nums">
+                            {bn ? 'সর্বনিম্ন' : 'Min'} {formatNumber(inv.reorderLevel)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full bg-white/55 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${isOut ? 4 : Math.max(8, pct)}%`,
+                            backgroundColor: isOut ? '#DC2626' : '#D97706',
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p
-                        className={`text-sm font-semibold font-mono tabular-nums ${
-                          inv.quantity === 0 ? 'text-[#B91C1C]' : 'text-[#B45309]'
-                        }`}
-                      >
-                        {formatNumber(inv.quantity)} {product.unit}
-                      </p>
-                      <p className="text-[11px] text-[#6B7280] font-mono tabular-nums">
-                        {bn ? 'সর্বনিম্ন' : 'Min'} {formatNumber(inv.reorderLevel)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Workspace Snapshot Row */}
-          <div className="bg-white border border-[#E5E7EB] rounded-lg grid grid-cols-2 overflow-hidden">
+          {/* Workspace Snapshot Row with Semantic Icon Tiles */}
+          <div className="glass-panel glass-3d-card glass-enter rounded-2xl grid grid-cols-2 overflow-hidden">
             <button
               type="button"
               onClick={() => onNavigate('transfers')}
-              className="p-4 text-left border-b border-[#E5E7EB] hover:bg-[#F8F9FA] transition-colors"
+              className="p-4 text-left border-b border-white/55 hover:bg-white/45 transition-colors"
             >
-              <p className="text-xs text-[#6B7280]">{bn ? 'পেন্ডিং ট্রান্সফার' : 'Pending transfers'}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-[#334155]">{bn ? 'পেন্ডিং ট্রান্সফার' : 'Pending transfers'}</p>
+                <div className="w-7 h-7 rounded-lg bg-[#D97706]/14 text-[#D97706] flex items-center justify-center shrink-0">
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                </div>
+              </div>
               <p
-                className={`mt-1 text-lg font-semibold font-mono tabular-nums ${
-                  pendingTransfers > 0 ? 'text-[#B45309]' : 'text-[#111827]'
+                className={`mt-1.5 text-lg font-semibold font-mono tabular-nums ${
+                  pendingTransfers > 0 ? 'text-[#B45309]' : 'text-[#0F172A]'
                 }`}
               >
                 {pendingTransfers}
               </p>
             </button>
+
             <button
               type="button"
               onClick={() => onNavigate('staff')}
-              className="p-4 text-left border-b border-l border-[#E5E7EB] hover:bg-[#F8F9FA] transition-colors"
+              className="p-4 text-left border-b border-l border-white/55 hover:bg-white/45 transition-colors"
             >
-              <p className="text-xs text-[#6B7280]">{bn ? 'স্টাফ ও ম্যানেজার' : 'Staff'}</p>
-              <p className="mt-1 text-lg font-semibold font-mono tabular-nums text-[#111827]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-[#334155]">{bn ? 'স্টাফ ও ম্যানেজার' : 'Staff'}</p>
+                <div className="w-7 h-7 rounded-lg bg-[#4F46E5]/14 text-[#4F46E5] flex items-center justify-center shrink-0">
+                  <Users className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <p className="mt-1.5 text-lg font-semibold font-mono tabular-nums text-[#4338CA]">
                 {staffMembers.length}
               </p>
             </button>
+
             <button
               type="button"
               onClick={() => onNavigate('suppliers')}
-              className="p-4 text-left hover:bg-[#F8F9FA] transition-colors"
+              className="p-4 text-left hover:bg-white/45 transition-colors"
             >
-              <p className="text-xs text-[#6B7280]">{bn ? 'সাপ্লায়ার' : 'Suppliers'}</p>
-              <p className="mt-1 text-lg font-semibold font-mono tabular-nums text-[#111827]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-[#334155]">{bn ? 'সাপ্লায়ার' : 'Suppliers'}</p>
+                <div className="w-7 h-7 rounded-lg bg-[#0D9488]/14 text-[#0D9488] flex items-center justify-center shrink-0">
+                  <Truck className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <p className="mt-1.5 text-lg font-semibold font-mono tabular-nums text-[#0F766E]">
                 {suppliers.length}
               </p>
             </button>
+
             <button
               type="button"
               onClick={() => onNavigate('billing')}
-              className="p-4 text-left border-l border-[#E5E7EB] hover:bg-[#F8F9FA] transition-colors"
+              className="p-4 text-left border-l border-white/55 hover:bg-white/45 transition-colors"
             >
-              <p className="text-xs text-[#6B7280] capitalize">{planTier} {bn ? 'প্ল্যান' : 'plan'}</p>
-              <p className="mt-1 text-lg font-semibold font-mono tabular-nums text-[#111827]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-[#334155] capitalize">{planTier} {bn ? 'প্ল্যান' : 'plan'}</p>
+                <div className="w-7 h-7 rounded-lg bg-[#0F5132]/14 text-[#0F5132] flex items-center justify-center shrink-0">
+                  <CreditCard className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <p className="mt-1.5 text-lg font-semibold font-mono tabular-nums text-[#0F5132]">
                 {shops.length}/{shopLimit >= 999 ? '∞' : shopLimit}
               </p>
             </button>
