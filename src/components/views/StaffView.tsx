@@ -198,7 +198,7 @@ export function StaffView({
               </thead>
               <tbody className="divide-y divide-white/45">
                 {staffMembers.map((m) => (
-                  <tr key={m.id} className="hover:bg-white/45/60">
+                  <tr key={m.id} className="hover:bg-white/45 transition-colors">
                     <td className="py-3 px-6">
                       <p className="font-medium text-[#111827]">{m.name}</p>
                       <p className="text-xs text-[#6B7280]">{m.email}</p>

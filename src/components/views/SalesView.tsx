@@ -9,7 +9,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, Plus, Printer, ReceiptText, Search, Trash2 } from 'lucide-react';
+import {
+  Banknote,
+  CheckCircle2,
+  Download,
+  FileText,
+  Plus,
+  Printer,
+  ReceiptText,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { Modal } from '../Modal';
 import {
   downloadCsv,
@@ -20,19 +30,29 @@ import {
 } from '../../lib/format';
 import { PAYMENT_COLORS } from '../../lib/reportColors';
 import type { Translations } from '../../lib/i18n';
-import { createSaleInvoice, fetchSaleItems } from '../../services/inventoryService';
+import {
+  collectSaleDue,
+  createSaleInvoice,
+  deleteDraftInvoice,
+  fetchSaleItems,
+  finalizeDraftInvoice,
+  getTodayDateKey,
+} from '../../services/inventoryService';
 import type {
+  AccountMethod,
   CurrencyCode,
+  Customer,
   InventoryItem,
   LanguageCode,
   PaymentMethod,
   Product,
   Sale,
   SaleItem,
+  SaleStatus,
   Shop,
 } from '../../types/inventory';
 
-export type SalesReportTab = 'invoices' | 'daily' | 'due';
+export type SalesReportTab = 'invoices' | 'drafts' | 'daily' | 'due';
 
 interface SalesViewProps {
   uid: string;
@@ -40,11 +60,13 @@ interface SalesViewProps {
   products: Product[];
   inventory: InventoryItem[];
   sales: Sale[];
+  customers: Customer[];
   selectedShopId: string;
   currency: CurrencyCode;
   language: LanguageCode;
   businessName: string;
   initialTab?: SalesReportTab;
+  openNewSaleSignal?: number;
   t: Translations;
   onNotify: (type: 'success' | 'error', text: string) => void;
 }
@@ -55,17 +77,34 @@ interface CartRow {
   unitPrice: string;
 }
 
+function getSaleDue(s: Sale): number {
+  if (s.dueAmount !== undefined) return Math.max(0, s.dueAmount);
+  return s.paymentMethod === 'due' ? s.totalAmount : 0;
+}
+
+function getSalePaid(s: Sale): number {
+  if (s.paidAmount !== undefined) return Math.max(0, s.paidAmount);
+  return Math.max(0, s.totalAmount - getSaleDue(s));
+}
+
+function getSaleDateKey(s: Sale): string {
+  const dt = s.createdAt?.toDate?.();
+  return dt ? getTodayDateKey(dt) : 'Pending';
+}
+
 export function SalesView({
   uid,
   shops,
   products,
   inventory,
   sales,
+  customers,
   selectedShopId,
   currency,
   language,
   businessName,
   initialTab = 'invoices',
+  openNewSaleSignal = 0,
   t,
   onNotify,
 }: SalesViewProps) {
@@ -73,46 +112,108 @@ export function SalesView({
   const [activeTab, setActiveTab] = useState<SalesReportTab>(initialTab);
   const [selectedDate, setSelectedDate] = useState('');
   const [dueSearch, setDueSearch] = useState('');
+  const [invoiceSearch, setInvoiceSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [actingId, setActingId] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
 
+  // Create Sale state
   const [shopId, setShopId] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+  const [discountType, setDiscountType] = useState<'flat' | 'pct'>('flat');
+  const [discountValue, setDiscountValue] = useState('');
+  const [transportCharge, setTransportCharge] = useState('');
+  const [paidInput, setPaidInput] = useState('');
+  const [paidTouched, setPaidTouched] = useState(false);
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<CartRow[]>([]);
 
+  // Invoice preview / Dual Print state
   const [activeSale, setActiveSale] = useState<Sale | null>(null);
   const [activeItems, setActiveItems] = useState<SaleItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
+  const [printFormat, setPrintFormat] = useState<'a4' | 'pos'>('a4');
+
+  // Collect Due modal state
+  const [collectTarget, setCollectTarget] = useState<Sale | null>(null);
+  const [collectAmount, setCollectAmount] = useState('');
+  const [collectMethod, setCollectMethod] = useState<AccountMethod>('cash');
+  const [collectNote, setCollectNote] = useState('');
+  const [collecting, setCollecting] = useState(false);
 
   const shopMap = useMemo(() => new Map(shops.map((s) => [s.id, s])), [shops]);
   const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const invMap = useMemo(() => new Map(inventory.map((i) => [i.id, i])), [inventory]);
+  const customerMap = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
 
   const scopedSales = useMemo(
     () => (selectedShopId === 'all' ? sales : sales.filter((s) => s.shopId === selectedShopId)),
     [sales, selectedShopId],
   );
 
+  const completedSales = useMemo(
+    () => scopedSales.filter((s) => s.status !== 'draft'),
+    [scopedSales],
+  );
+
+  const draftSales = useMemo(
+    () => scopedSales.filter((s) => s.status === 'draft'),
+    [scopedSales],
+  );
+
+  const filteredInvoices = useMemo(() => {
+    const q = invoiceSearch.trim().toLowerCase();
+    if (!q) return completedSales;
+    return completedSales.filter((s) => {
+      const shopName = shopMap.get(s.shopId)?.name || '';
+      return (
+        s.invoiceNo.toLowerCase().includes(q) ||
+        (s.customerName || '').toLowerCase().includes(q) ||
+        shopName.toLowerCase().includes(q) ||
+        (s.note || '').toLowerCase().includes(q)
+      );
+    });
+  }, [completedSales, invoiceSearch, shopMap]);
+
+  // Compute each customer's previous/current net due (openingDue + unpaid completed sales)
+  const customerPreviousDueMap = useMemo(() => {
+    const dues = new Map<string, number>();
+    customers.forEach((c) => dues.set(c.id, c.openingDue || 0));
+    sales.forEach((s) => {
+      if (s.status === 'draft') return;
+      const due = getSaleDue(s);
+      if (due <= 0) return;
+      if (s.customerId && dues.has(s.customerId)) {
+        dues.set(s.customerId, (dues.get(s.customerId) || 0) + due);
+      } else if (s.customerName) {
+        const lower = s.customerName.trim().toLowerCase();
+        const match = customers.find((c) => c.name.trim().toLowerCase() === lower);
+        if (match) {
+          dues.set(match.id, (dues.get(match.id) || 0) + due);
+        }
+      }
+    });
+    return dues;
+  }, [customers, sales]);
+
   const salesSummary = useMemo(() => {
-    const totalRevenue = scopedSales.reduce((acc, s) => acc + s.totalAmount, 0);
-    const totalItems = scopedSales.reduce((acc, s) => acc + s.itemsCount, 0);
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const todayRevenue = scopedSales.reduce((acc, s) => {
-      const dt = s.createdAt?.toDate?.();
-      return dt && dt.toISOString().slice(0, 10) === todayKey ? acc + s.totalAmount : acc;
+    const totalRevenue = completedSales.reduce((acc, s) => acc + s.totalAmount, 0);
+    const totalCollected = completedSales.reduce((acc, s) => acc + getSalePaid(s), 0);
+    const totalItems = completedSales.reduce((acc, s) => acc + s.itemsCount, 0);
+    const todayKey = getTodayDateKey();
+    const todayRevenue = completedSales.reduce((acc, s) => {
+      return getSaleDateKey(s) === todayKey ? acc + s.totalAmount : acc;
     }, 0);
-    const dueTotal = scopedSales
-      .filter((s) => s.paymentMethod === 'due')
-      .reduce((acc, s) => acc + s.totalAmount, 0);
-    const dueCount = scopedSales.filter((s) => s.paymentMethod === 'due').length;
-    return { totalRevenue, totalItems, todayRevenue, dueTotal, dueCount };
-  }, [scopedSales]);
+    const dueTotal = completedSales.reduce((acc, s) => acc + getSaleDue(s), 0);
+    const dueCount = completedSales.filter((s) => getSaleDue(s) > 0).length;
+    return { totalRevenue, totalCollected, totalItems, todayRevenue, dueTotal, dueCount };
+  }, [completedSales]);
 
   // Daily Sales Report aggregation
   const dailyReport = useMemo(() => {
@@ -127,9 +228,8 @@ export function SalesView({
         total: number;
       }
     >();
-    scopedSales.forEach((s) => {
-      const dt = s.createdAt?.toDate?.();
-      const dateKey = dt ? dt.toISOString().slice(0, 10) : 'Pending';
+    completedSales.forEach((s) => {
+      const dateKey = getSaleDateKey(s);
       const cur = map.get(dateKey) || {
         dateKey,
         invoices: 0,
@@ -141,11 +241,8 @@ export function SalesView({
       cur.invoices += 1;
       cur.units += s.itemsCount;
       cur.total += s.totalAmount;
-      if (s.paymentMethod === 'due') {
-        cur.due += s.totalAmount;
-      } else {
-        cur.paid += s.totalAmount;
-      }
+      cur.due += getSaleDue(s);
+      cur.paid += getSalePaid(s);
       map.set(dateKey, cur);
     });
     const allRows = Array.from(map.values()).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
@@ -164,19 +261,16 @@ export function SalesView({
         due: Math.round(r.due),
       }));
     const dayInvoices = selectedDate
-      ? scopedSales.filter((s) => {
-          const dt = s.createdAt?.toDate?.();
-          return dt && dt.toISOString().slice(0, 10) === selectedDate;
-        })
+      ? completedSales.filter((s) => getSaleDateKey(s) === selectedDate)
       : [];
     return { rows, totalSales, totalPaid, totalDue, totalInvoices, chartRows, dayInvoices };
-  }, [scopedSales, selectedDate]);
+  }, [completedSales, selectedDate]);
 
-  // Sales Due Report aggregation
+  // Sales Due Report aggregation (supports partial & legacy due invoices)
   const dueReport = useMemo(() => {
     const q = dueSearch.trim().toLowerCase();
-    const dueInvoices = scopedSales.filter((s) => {
-      if (s.paymentMethod !== 'due') return false;
+    const dueInvoices = completedSales.filter((s) => {
+      if (getSaleDue(s) <= 0) return false;
       if (!q) return true;
       const shopName = shopMap.get(s.shopId)?.name || '';
       return (
@@ -187,11 +281,13 @@ export function SalesView({
       );
     });
 
-    const customerMap = new Map<
+    const custAgg = new Map<
       string,
       {
         customer: string;
         invoices: number;
+        totalBill: number;
+        totalPaid: number;
         totalDue: number;
         shops: Set<string>;
         lastDateMs: number;
@@ -202,37 +298,47 @@ export function SalesView({
     dueInvoices.forEach((s) => {
       const cust = (s.customerName || '').trim() || (bn ? 'অজ্ঞাত ক্রেতা' : 'Walk-in customer');
       const key = cust.toLowerCase();
-      const cur = customerMap.get(key) || {
+      const cur = custAgg.get(key) || {
         customer: cust,
         invoices: 0,
+        totalBill: 0,
+        totalPaid: 0,
         totalDue: 0,
         shops: new Set<string>(),
         lastDateMs: 0,
         lastTimestamp: s.createdAt,
       };
       cur.invoices += 1;
-      cur.totalDue += s.totalAmount;
+      cur.totalBill += s.totalAmount;
+      cur.totalPaid += getSalePaid(s);
+      cur.totalDue += getSaleDue(s);
       cur.shops.add(shopMap.get(s.shopId)?.code || shopMap.get(s.shopId)?.name || s.shopId);
       const ms = s.createdAt?.toMillis?.() || 0;
       if (ms >= cur.lastDateMs) {
         cur.lastDateMs = ms;
         cur.lastTimestamp = s.createdAt;
       }
-      customerMap.set(key, cur);
+      custAgg.set(key, cur);
     });
 
-    const customers = Array.from(customerMap.values()).sort((a, b) => b.totalDue - a.totalDue);
-    const totalDue = dueInvoices.reduce((a, s) => a + s.totalAmount, 0);
-    const highestDue = customers[0]?.totalDue || 0;
-    return { dueInvoices, customers, totalDue, highestDue };
-  }, [scopedSales, dueSearch, shopMap, bn]);
+    const dueCustomers = Array.from(custAgg.values()).sort((a, b) => b.totalDue - a.totalDue);
+    const totalDue = dueInvoices.reduce((a, s) => a + getSaleDue(s), 0);
+    const highestDue = dueCustomers[0]?.totalDue || 0;
+    return { dueInvoices, dueCustomers, totalDue, highestDue };
+  }, [completedSales, dueSearch, shopMap, bn]);
 
   const openNewSale = () => {
     const defaultShop = selectedShopId !== 'all' ? selectedShopId : shops[0]?.id || '';
     const firstProd = products[0];
     setShopId(defaultShop);
+    setSelectedCustomerId('');
     setCustomerName('');
     setPaymentMethod('cash');
+    setDiscountType('flat');
+    setDiscountValue('');
+    setTransportCharge('');
+    setPaidInput('');
+    setPaidTouched(false);
     setNote('');
     setLines(
       firstProd
@@ -241,6 +347,13 @@ export function SalesView({
     );
     setModalOpen(true);
   };
+
+  useEffect(() => {
+    if (openNewSaleSignal > 0 && shops.length > 0 && products.length > 0) {
+      openNewSale();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNewSaleSignal]);
 
   const addLine = () => {
     const nextProd = products[0];
@@ -269,7 +382,18 @@ export function SalesView({
     setLines((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const cartTotal = useMemo(
+  const handleSelectCustomer = (custId: string) => {
+    setSelectedCustomerId(custId);
+    if (!custId) {
+      return;
+    }
+    const cust = customerMap.get(custId);
+    if (cust) {
+      setCustomerName(cust.name);
+    }
+  };
+
+  const subtotal = useMemo(
     () =>
       lines.reduce(
         (acc, row) => acc + (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0),
@@ -278,10 +402,44 @@ export function SalesView({
     [lines],
   );
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const discountAmount = useMemo(() => {
+    const raw = Math.max(0, Number(discountValue) || 0);
+    if (discountType === 'pct') {
+      return Math.min(subtotal, (subtotal * Math.min(100, raw)) / 100);
+    }
+    return Math.min(subtotal, raw);
+  }, [subtotal, discountType, discountValue]);
+
+  const transportAmount = useMemo(
+    () => Math.max(0, Number(transportCharge) || 0),
+    [transportCharge],
+  );
+
+  const grandTotal = useMemo(
+    () => Math.max(0, subtotal - discountAmount + transportAmount),
+    [subtotal, discountAmount, transportAmount],
+  );
+
+  const effectivePaid = useMemo(() => {
+    if (paidTouched) {
+      return Math.min(grandTotal, Math.max(0, Number(paidInput) || 0));
+    }
+    return paymentMethod === 'due' ? 0 : grandTotal;
+  }, [paidTouched, paidInput, paymentMethod, grandTotal]);
+
+  const invoiceDue = useMemo(
+    () => Math.max(0, grandTotal - effectivePaid),
+    [grandTotal, effectivePaid],
+  );
+
+  const selectedCustomerPrevDue = useMemo(() => {
+    if (!selectedCustomerId) return 0;
+    return customerPreviousDueMap.get(selectedCustomerId) || 0;
+  }, [selectedCustomerId, customerPreviousDueMap]);
+
+  const submitSale = async (status: SaleStatus) => {
     if (!shopId || lines.length === 0) {
-      onNotify('error', 'Select a shop and add at least one product.');
+      onNotify('error', bn ? 'দোকান এবং অন্তত একটি পণ্য নির্বাচন করুন।' : 'Select a shop and add at least one product.');
       return;
     }
 
@@ -291,7 +449,7 @@ export function SalesView({
       const qty = Number(row.quantity);
       const price = Number(row.unitPrice);
       if (!product || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
-        onNotify('error', 'Each line item needs a valid product, quantity, and price.');
+        onNotify('error', bn ? 'প্রতিটি পণ্যের সঠিক পরিমাণ ও দাম দিন।' : 'Each line item needs a valid product, quantity, and price.');
         return;
       }
       const prev = merged.get(product.id);
@@ -307,17 +465,108 @@ export function SalesView({
     try {
       const res = await createSaleInvoice(uid, {
         shopId,
-        customerName,
+        customerId: selectedCustomerId || undefined,
+        customerName: customerName.trim() || 'Walk-in customer',
         paymentMethod,
+        discountAmount,
+        transportCharge: transportAmount,
+        paidAmount: status === 'draft' ? 0 : effectivePaid,
+        previousDue: selectedCustomerPrevDue,
+        status,
         note,
         items: Array.from(merged.values()),
       });
       setModalOpen(false);
-      onNotify('success', `Invoice ${res.invoiceNo} recorded and stock deducted.`);
+      if (status === 'draft') {
+        setActiveTab('drafts');
+        onNotify(
+          'success',
+          bn
+            ? `খসড়া ইনভয়েস ${res.invoiceNo} সংরক্ষিত হয়েছে।`
+            : `Draft invoice ${res.invoiceNo} saved.`,
+        );
+      } else {
+        onNotify(
+          'success',
+          bn
+            ? `ইনভয়েস ${res.invoiceNo} সম্পন্ন ও স্টক সমন্বয় হয়েছে।`
+            : `Invoice ${res.invoiceNo} recorded and stock deducted.`,
+        );
+      }
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Failed to record sale.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submitSale('completed');
+  };
+
+  const handleFinalizeDraft = async (sale: Sale) => {
+    setActingId(sale.id);
+    try {
+      await finalizeDraftInvoice(uid, sale);
+      onNotify(
+        'success',
+        bn
+          ? `ইনভয়েস ${sale.invoiceNo} চূড়ান্ত করা হয়েছে এবং স্টক কাটা হয়েছে।`
+          : `Draft ${sale.invoiceNo} finalized and stock deducted.`,
+      );
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Could not finalize draft.');
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const handleDeleteDraft = async (sale: Sale) => {
+    setActingId(sale.id);
+    try {
+      await deleteDraftInvoice(sale.id);
+      onNotify('success', bn ? `খসড়া ${sale.invoiceNo} মুছে ফেলা হয়েছে।` : `Draft ${sale.invoiceNo} deleted.`);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Could not delete draft.');
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const openCollectModal = (sale: Sale) => {
+    const remaining = getSaleDue(sale);
+    setCollectTarget(sale);
+    setCollectAmount(String(remaining));
+    setCollectMethod('cash');
+    setCollectNote('');
+  };
+
+  const handleCollectSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!collectTarget) return;
+    const amt = Number(collectAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      onNotify('error', bn ? 'সঠিক পরিমাণ লিখুন।' : 'Enter a valid payment amount.');
+      return;
+    }
+    setCollecting(true);
+    try {
+      await collectSaleDue(uid, collectTarget, amt, collectMethod, collectNote);
+      onNotify(
+        'success',
+        bn
+          ? `${collectTarget.invoiceNo}-এ ${formatMoney(amt, currency)} আদায় হয়েছে।`
+          : `Collected ${formatMoney(amt, currency)} on ${collectTarget.invoiceNo}.`,
+      );
+      if (activeSale && activeSale.id === collectTarget.id) {
+        setActiveSale(null);
+      }
+      setCollectTarget(null);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Failed to collect due payment.');
+    } finally {
+      setCollecting(false);
     }
   };
 
@@ -335,6 +584,12 @@ export function SalesView({
     }
   };
 
+  const handlePrintModal = () => {
+    document.body.classList.add('printing-modal');
+    window.print();
+    setTimeout(() => document.body.classList.remove('printing-modal'), 300);
+  };
+
   const handleExport = () => {
     if (activeTab === 'daily') {
       downloadCsv(
@@ -347,29 +602,34 @@ export function SalesView({
     if (activeTab === 'due') {
       downloadCsv(
         'stockledger-sales-due-report.csv',
-        ['Invoice', 'Date', 'Shop', 'Customer', 'Items', 'Due Amount', 'Note'],
+        ['Invoice', 'Date', 'Shop', 'Customer', 'Total', 'Paid', 'Due Amount', 'Note'],
         dueReport.dueInvoices.map((s) => [
           s.invoiceNo,
           formatTimestamp(s.createdAt, 'en'),
           shopMap.get(s.shopId)?.name || s.shopId,
           s.customerName || 'Walk-in customer',
-          s.itemsCount,
           s.totalAmount,
+          getSalePaid(s),
+          getSaleDue(s),
           s.note || '',
         ]),
       );
       return;
     }
+    const list = activeTab === 'drafts' ? draftSales : completedSales;
     downloadCsv(
-      'stockledger-sales.csv',
-      ['Invoice', 'Date', 'Shop', 'Customer', 'Payment', 'Items', 'Total'],
-      scopedSales.map((s) => [
+      activeTab === 'drafts' ? 'stockledger-draft-invoices.csv' : 'stockledger-sales.csv',
+      ['Invoice', 'Date', 'Shop', 'Customer', 'Status', 'Payment', 'Items', 'Paid', 'Due', 'Total'],
+      list.map((s) => [
         s.invoiceNo,
         formatTimestamp(s.createdAt, 'en'),
         shopMap.get(s.shopId)?.name || s.shopId,
         s.customerName || 'Walk-in customer',
+        s.status || 'completed',
         s.paymentMethod,
         s.itemsCount,
+        getSalePaid(s),
+        getSaleDue(s),
         s.totalAmount,
       ]),
     );
@@ -427,22 +687,34 @@ export function SalesView({
         <>
           {/* Segmented Report Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center p-1 glass-panel-subtle rounded-xl">
+            <div className="inline-flex flex-wrap items-center p-1 glass-panel-subtle rounded-xl gap-0.5">
               <button
                 type="button"
                 onClick={() => setActiveTab('invoices')}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'invoices'
                     ? 'bg-white/90 text-[#0F172A] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#111827]'
                 }`}
               >
-                {bn ? 'ইনভয়েস' : 'Invoices'}
+                {bn ? 'ইনভয়েস' : 'Invoices'} ({completedSales.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('drafts')}
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  activeTab === 'drafts'
+                    ? 'bg-white/90 text-[#6D28D9] shadow-sm'
+                    : 'text-[#4B5563] hover:text-[#111827]'
+                }`}
+              >
+                {bn ? 'খসড়া (Draft)' : 'Drafts'}
+                {draftSales.length > 0 ? ` (${draftSales.length})` : ''}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('daily')}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'daily'
                     ? 'bg-white/90 text-[#1D4ED8] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#111827]'
@@ -453,7 +725,7 @@ export function SalesView({
               <button
                 type="button"
                 onClick={() => setActiveTab('due')}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'due'
                     ? 'bg-white/90 text-[#B45309] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#111827]'
@@ -463,6 +735,19 @@ export function SalesView({
                 {salesSummary.dueCount > 0 ? ` (${salesSummary.dueCount})` : ''}
               </button>
             </div>
+
+            {activeTab === 'invoices' && (
+              <div className="relative min-w-[220px]">
+                <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={invoiceSearch}
+                  onChange={(e) => setInvoiceSearch(e.target.value)}
+                  placeholder={bn ? 'ইনভয়েস বা ক্রেতা খুঁজুন...' : 'Search invoice or customer...'}
+                  className="w-full pl-9 pr-3 py-1.5 text-xs glass-input rounded-xl"
+                />
+              </div>
+            )}
 
             {activeTab === 'daily' && (
               <div className="flex items-center gap-2">
@@ -502,7 +787,7 @@ export function SalesView({
           {activeTab === 'invoices' && (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-                <div className="p-4 border-b lg:border-b-0 border-[#E5E7EB]">
+                <div className="p-4 border-b lg:border-b-0 border-white/55">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট বিক্রয়' : 'Total revenue'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
                     {formatMoney(salesSummary.totalRevenue, currency)}
@@ -515,9 +800,9 @@ export function SalesView({
                   </p>
                 </div>
                 <div className="p-4 lg:border-l border-white/55">
-                  <p className="text-xs text-[#6B7280]">{bn ? 'মোট ইউনিট' : 'Units sold'}</p>
+                  <p className="text-xs text-[#6B7280]">{bn ? 'মোট আদায়' : 'Collected'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
-                    {formatNumber(salesSummary.totalItems)}
+                    {formatMoney(salesSummary.totalCollected, currency)}
                   </p>
                 </div>
                 <button
@@ -546,18 +831,138 @@ export function SalesView({
                         <th className="py-3 px-4">{t.inventory.shop}</th>
                         <th className="py-3 px-4">{t.sales.customer}</th>
                         <th className="py-3 px-4">{t.sales.paymentMethod}</th>
-                        <th className="py-3 px-4 text-right">{t.sales.items}</th>
-                        <th className="py-3 px-6 text-right">{t.common.total}</th>
+                        <th className="py-3 px-4 text-right">{bn ? 'পরিশোধিত' : 'Paid'}</th>
+                        <th className="py-3 px-4 text-right">{bn ? 'বাকি' : 'Due'}</th>
+                        <th className="py-3 px-4 text-right">{t.common.total}</th>
+                        <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Action'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/45">
-                      {scopedSales.map((sale) => (
+                      {filteredInvoices.map((sale) => {
+                        const paid = getSalePaid(sale);
+                        const due = getSaleDue(sale);
+                        return (
+                          <tr
+                            key={sale.id}
+                            onClick={() => void openInvoice(sale)}
+                            className="hover:bg-white/45 cursor-pointer transition-colors"
+                          >
+                            <td className="py-3 px-6 font-mono text-xs font-medium text-[#0F5132] whitespace-nowrap">
+                              {sale.invoiceNo}
+                            </td>
+                            <td className="py-3 px-4 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
+                              {formatTimestamp(sale.createdAt, language)}
+                            </td>
+                            <td className="py-3 px-4 text-[#111827] whitespace-nowrap">
+                              {shopMap.get(sale.shopId)?.name || sale.shopId}
+                            </td>
+                            <td className="py-3 px-4 text-[#4B5563]">
+                              {sale.customerName || 'Walk-in customer'}
+                            </td>
+                            <td
+                              className={`py-3 px-4 text-xs font-medium whitespace-nowrap ${PAYMENT_COLORS[sale.paymentMethod].textClass}`}
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="w-2 h-2 rounded-sm shrink-0"
+                                  style={{ backgroundColor: PAYMENT_COLORS[sale.paymentMethod].color }}
+                                  aria-hidden="true"
+                                />
+                                {bn
+                                  ? PAYMENT_COLORS[sale.paymentMethod].labelBn
+                                  : PAYMENT_COLORS[sale.paymentMethod].labelEn}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-[#15803D] whitespace-nowrap">
+                              {formatMoney(paid, currency)}
+                            </td>
+                            <td
+                              className={`py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
+                                due > 0 ? 'font-semibold text-[#B91C1C]' : 'text-[#9CA3AF]'
+                              }`}
+                            >
+                              {formatMoney(due, currency)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#111827] whitespace-nowrap">
+                              {formatMoney(sale.totalAmount, currency)}
+                            </td>
+                            <td
+                              className="py-3 px-6 text-right whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {due > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openCollectModal(sale)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-lg hover:bg-[#D1FAE5] transition-colors"
+                                >
+                                  <Banknote className="w-3.5 h-3.5" />
+                                  {bn ? 'বাকি আদায়' : 'Collect'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => void openInvoice(sale)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-[#52637A] hover:text-[#0F172A]"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* TAB 2: DRAFT INVOICES */}
+          {activeTab === 'drafts' && (
+            <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold font-display text-[#111827]">
+                    {bn ? 'খসড়া ইনভয়েস তালিকা' : 'Draft invoices'}
+                  </h2>
+                  <p className="text-xs text-[#6B7280] mt-0.5">
+                    {bn
+                      ? 'খসড়া ইনভয়েস চূড়ান্ত না করা পর্যন্ত স্টক কাটা হয় না।'
+                      : 'Drafts do not deduct inventory until finalized.'}
+                  </p>
+                </div>
+              </div>
+              {draftSales.length === 0 ? (
+                <div className="p-10 text-center">
+                  <FileText className="w-8 h-8 text-[#9CA3AF] mx-auto mb-2" />
+                  <p className="text-sm text-[#6B7280]">
+                    {bn ? 'কোনো খসড়া ইনভয়েস নেই।' : 'No draft invoices saved.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                        <th className="py-3 px-6">{t.sales.invoice}</th>
+                        <th className="py-3 px-4">{t.sales.date}</th>
+                        <th className="py-3 px-4">{t.inventory.shop}</th>
+                        <th className="py-3 px-4">{t.sales.customer}</th>
+                        <th className="py-3 px-4 text-right">{t.sales.items}</th>
+                        <th className="py-3 px-4 text-right">{t.common.total}</th>
+                        <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/45">
+                      {draftSales.map((sale) => (
                         <tr
                           key={sale.id}
-                          onClick={() => openInvoice(sale)}
-                          className="hover:bg-white/45 cursor-pointer transition-colors"
+                          onClick={() => void openInvoice(sale)}
+                          className="hover:bg-white/45 cursor-pointer"
                         >
-                          <td className="py-3 px-6 font-mono text-xs font-medium text-[#0F5132] whitespace-nowrap">
+                          <td className="py-3 px-6 font-mono text-xs font-medium text-[#6D28D9] whitespace-nowrap">
                             {sale.invoiceNo}
                           </td>
                           <td className="py-3 px-4 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
@@ -569,40 +974,51 @@ export function SalesView({
                           <td className="py-3 px-4 text-[#4B5563]">
                             {sale.customerName || 'Walk-in customer'}
                           </td>
-                          <td
-                            className={`py-3 px-4 text-xs font-medium whitespace-nowrap ${PAYMENT_COLORS[sale.paymentMethod].textClass}`}
-                          >
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className="w-2 h-2 rounded-sm shrink-0"
-                                style={{ backgroundColor: PAYMENT_COLORS[sale.paymentMethod].color }}
-                                aria-hidden="true"
-                              />
-                              {bn
-                                ? PAYMENT_COLORS[sale.paymentMethod].labelBn
-                                : PAYMENT_COLORS[sale.paymentMethod].labelEn}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4B5563] whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4B5563]">
                             {formatNumber(sale.itemsCount)}
                           </td>
-                          <td className="py-3 px-6 text-right font-mono tabular-nums font-semibold text-[#111827] whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#111827]">
                             {formatMoney(sale.totalAmount, currency)}
+                          </td>
+                          <td
+                            className="py-3 px-6 text-right whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={actingId === sale.id}
+                                onClick={() => void handleFinalizeDraft(sale)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-lg hover:bg-[#D1FAE5] disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                {bn ? 'ফাইনাল করুন' : 'Finalize'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={actingId === sale.id}
+                                onClick={() => void handleDeleteDraft(sale)}
+                                aria-label="Delete draft"
+                                className="p-1.5 text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-lg disabled:opacity-50"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
-            </>
+              )}
+            </div>
           )}
 
-          {/* TAB 2: DAILY SALES REPORT */}
+          {/* TAB 3: DAILY SALES REPORT */}
           {activeTab === 'daily' && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-                <div className="p-4 border-b lg:border-b-0 border-[#E5E7EB]">
+                <div className="p-4 border-b lg:border-b-0 border-white/55">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট বিক্রয়' : 'Total sales'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
                     {formatMoney(dailyReport.totalSales, currency)}
@@ -660,10 +1076,10 @@ export function SalesView({
                           ]}
                           contentStyle={{
                             backgroundColor: 'rgba(255, 255, 255, 0.86)',
-                        backdropFilter: 'blur(16px)',
-                        border: '1px solid rgba(255, 255, 255, 0.9)',
-                        borderRadius: '12px',
-                        boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
+                            backdropFilter: 'blur(16px)',
+                            border: '1px solid rgba(255, 255, 255, 0.9)',
+                            borderRadius: '12px',
+                            boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
                             fontSize: '12px',
                           }}
                         />
@@ -714,7 +1130,7 @@ export function SalesView({
                             }
                             className={`hover:bg-white/45 transition-colors ${
                               row.dateKey !== 'Pending' ? 'cursor-pointer' : ''
-                            } ${selectedDate === row.dateKey ? 'bg-[#EFF6FF]' : ''}`}
+                            } ${selectedDate === row.dateKey ? 'bg-[#EFF6FF]/70' : ''}`}
                           >
                             <td className="py-3 px-6 font-mono text-xs font-semibold text-[#111827] whitespace-nowrap">
                               {row.dateKey}
@@ -759,7 +1175,7 @@ export function SalesView({
                         {dailyReport.dayInvoices.map((sale) => (
                           <tr
                             key={sale.id}
-                            onClick={() => openInvoice(sale)}
+                            onClick={() => void openInvoice(sale)}
                             className="hover:bg-white/45 cursor-pointer"
                           >
                             <td className="py-2.5 px-6 font-mono text-xs font-medium text-[#0F5132]">
@@ -791,11 +1207,11 @@ export function SalesView({
             </div>
           )}
 
-          {/* TAB 3: SALES DUE REPORT */}
+          {/* TAB 4: SALES DUE REPORT */}
           {activeTab === 'due' && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-                <div className="p-4 border-b lg:border-b-0 border-[#E5E7EB]">
+                <div className="p-4 border-b lg:border-b-0 border-white/55">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট বাকি (Due)' : 'Total due'}</p>
                   <p
                     className={`mt-1 text-xl font-semibold font-mono tabular-nums ${
@@ -814,7 +1230,7 @@ export function SalesView({
                 <div className="p-4 lg:border-l border-white/55">
                   <p className="text-xs text-[#6B7280]">{bn ? 'বাকি ক্রেতা' : 'Due customers'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#6D28D9]">
-                    {formatNumber(dueReport.customers.length)}
+                    {formatNumber(dueReport.dueCustomers.length)}
                   </p>
                 </div>
                 <div className="p-4 border-l border-white/55">
@@ -848,11 +1264,12 @@ export function SalesView({
                             <th className="py-3 px-4">{t.inventory.shop}</th>
                             <th className="py-3 px-4">{bn ? 'সর্বশেষ তারিখ' : 'Last date'}</th>
                             <th className="py-3 px-4 text-right">{bn ? 'ইনভয়েস' : 'Invoices'}</th>
+                            <th className="py-3 px-4 text-right">{bn ? 'পরিশোধিত' : 'Paid'}</th>
                             <th className="py-3 px-6 text-right">{bn ? 'মোট বাকি' : 'Total due'}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/45">
-                          {dueReport.customers.map((row) => (
+                          {dueReport.dueCustomers.map((row) => (
                             <tr key={row.customer} className="hover:bg-[#FFFBEB]/50">
                               <td className="py-3 px-6 font-medium text-[#111827]">{row.customer}</td>
                               <td className="py-3 px-4 text-xs font-mono text-[#4B5563]">
@@ -864,6 +1281,9 @@ export function SalesView({
                               <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4B5563]">
                                 {formatNumber(row.invoices)}
                               </td>
+                              <td className="py-3 px-4 text-right font-mono tabular-nums text-[#15803D]">
+                                {formatMoney(row.totalPaid, currency)}
+                              </td>
                               <td className="py-3 px-6 text-right font-mono tabular-nums font-semibold text-[#B91C1C] whitespace-nowrap">
                                 {formatMoney(row.totalDue, currency)}
                               </td>
@@ -874,7 +1294,7 @@ export function SalesView({
                     </div>
                   </div>
 
-                  {/* All Due Invoices */}
+                  {/* All Due Invoices with Collect Action */}
                   <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
                     <div className="px-6 py-4 border-b border-white/55">
                       <h2 className="text-sm font-semibold font-display text-[#111827]">
@@ -889,15 +1309,17 @@ export function SalesView({
                             <th className="py-3 px-4">{t.sales.date}</th>
                             <th className="py-3 px-4">{t.inventory.shop}</th>
                             <th className="py-3 px-4">{t.sales.customer}</th>
-                            <th className="py-3 px-4 text-right">{t.sales.items}</th>
-                            <th className="py-3 px-6 text-right">{bn ? 'বাকি টাকা' : 'Due amount'}</th>
+                            <th className="py-3 px-4 text-right">{bn ? 'মোট বিল' : 'Bill'}</th>
+                            <th className="py-3 px-4 text-right">{bn ? 'পরিশোধিত' : 'Paid'}</th>
+                            <th className="py-3 px-4 text-right">{bn ? 'বাকি টাকা' : 'Due'}</th>
+                            <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Action'}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/45">
                           {dueReport.dueInvoices.map((sale) => (
                             <tr
                               key={sale.id}
-                              onClick={() => openInvoice(sale)}
+                              onClick={() => void openInvoice(sale)}
                               className="hover:bg-[#FFFBEB]/50 cursor-pointer"
                             >
                               <td className="py-3 px-6 font-mono text-xs font-medium text-[#B45309] whitespace-nowrap">
@@ -915,11 +1337,27 @@ export function SalesView({
                                   <p className="text-xs text-[#6B7280] truncate max-w-xs">{sale.note}</p>
                                 )}
                               </td>
-                              <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4B5563]">
-                                {formatNumber(sale.itemsCount)}
-                              </td>
-                              <td className="py-3 px-6 text-right font-mono tabular-nums font-semibold text-[#B91C1C] whitespace-nowrap">
+                              <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4B5563] whitespace-nowrap">
                                 {formatMoney(sale.totalAmount, currency)}
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono tabular-nums text-[#15803D] whitespace-nowrap">
+                                {formatMoney(getSalePaid(sale), currency)}
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#B91C1C] whitespace-nowrap">
+                                {formatMoney(getSaleDue(sale), currency)}
+                              </td>
+                              <td
+                                className="py-3 px-6 text-right whitespace-nowrap"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => openCollectModal(sale)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-lg hover:bg-[#D1FAE5]"
+                                >
+                                  <Banknote className="w-3.5 h-3.5" />
+                                  {bn ? 'আদায়' : 'Collect'}
+                                </button>
                               </td>
                             </tr>
                           ))}
@@ -934,12 +1372,12 @@ export function SalesView({
         </>
       )}
 
-      {/* Create Sale Modal */}
+      {/* Create Sale Modal (Babsaye Full Billing Model) */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={t.sales.newSale}
-        maxWidth="max-w-2xl"
+        title={bn ? 'নতুন বিল / ইনভয়েস' : t.sales.newSale}
+        maxWidth="max-w-3xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -959,35 +1397,53 @@ export function SalesView({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">{t.sales.customer}</label>
+              <label className="block text-xs font-medium text-[#374151] mb-1">
+                {bn ? 'কাস্টমার নির্বাচন' : 'Select customer'}
+              </label>
+              <select
+                value={selectedCustomerId}
+                onChange={(e) => handleSelectCustomer(e.target.value)}
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+              >
+                <option value="">{bn ? '— ওয়াক-ইন ক্রেতা —' : '— Walk-in customer —'}</option>
+                {customers.map((c) => {
+                  const prev = customerPreviousDueMap.get(c.id) || 0;
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {prev > 0 ? ` (${bn ? 'বাকি' : 'Due'}: ${formatMoney(prev, currency)})` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">
+                {bn ? 'ক্রেতার নাম (কাস্টম)' : 'Customer name'}
+              </label>
               <input
                 type="text"
                 maxLength={80}
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Walk-in customer"
+                placeholder={bn ? 'ওয়াক-ইন ক্রেতা' : 'Walk-in customer'}
                 className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">
-                {t.sales.paymentMethod}
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
-              >
-                <option value="cash">Cash</option>
-                <option value="bkash">bKash</option>
-                <option value="nagad">Nagad</option>
-                <option value="card">Card</option>
-                <option value="bank">Bank transfer</option>
-                <option value="due">Due / credit</option>
-              </select>
-            </div>
           </div>
 
+          {selectedCustomerId && selectedCustomerPrevDue > 0 && (
+            <div className="px-3.5 py-2 rounded-xl bg-[#FFFBEB]/80 border border-[#FDE68A] flex items-center justify-between text-xs">
+              <span className="font-medium text-[#92400E]">
+                {bn ? 'পূর্বের মোট বাকি (Previous Due)' : 'Customer previous due'}
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-[#B45309]">
+                {formatMoney(selectedCustomerPrevDue, currency)}
+              </span>
+            </div>
+          )}
+
+          {/* Line Items */}
           <div className="border-t border-white/55 pt-4 space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-[#374151]">{t.sales.items}</p>
@@ -1011,7 +1467,7 @@ export function SalesView({
                     <select
                       value={row.productId}
                       onChange={(e) => updateLine(idx, { productId: e.target.value })}
-                      className="w-full px-2.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
+                      className="w-full px-2.5 py-2 text-sm glass-input rounded-xl"
                     >
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1020,7 +1476,7 @@ export function SalesView({
                       ))}
                     </select>
                     <p className="text-[11px] text-[#6B7280] mt-0.5 font-mono tabular-nums">
-                      In stock: {avail}
+                      {bn ? 'মজুদ' : 'In stock'}: {avail}
                     </p>
                   </div>
                   <div className="col-span-2">
@@ -1031,7 +1487,7 @@ export function SalesView({
                       value={row.quantity}
                       onChange={(e) => updateLine(idx, { quantity: e.target.value })}
                       placeholder="Qty"
-                      className="w-full px-2.5 py-2 text-sm font-mono tabular-nums border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                      className="w-full px-2.5 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
                     />
                   </div>
                   <div className="col-span-3">
@@ -1042,7 +1498,7 @@ export function SalesView({
                       value={row.unitPrice}
                       onChange={(e) => updateLine(idx, { unitPrice: e.target.value })}
                       placeholder="Price"
-                      className="w-full px-2.5 py-2 text-sm font-mono tabular-nums border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                      className="w-full px-2.5 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
                     />
                   </div>
                   <div className="col-span-1 flex justify-end pt-2">
@@ -1062,11 +1518,141 @@ export function SalesView({
             })}
           </div>
 
-          <div className="border-t border-white/55 pt-4 flex items-center justify-between">
-            <span className="text-sm font-medium text-[#4B5563]">{t.common.total}</span>
-            <span className="text-xl font-semibold font-mono tabular-nums text-[#111827]">
-              {formatMoney(cartTotal, currency)}
-            </span>
+          {/* Discount / Transport / Payment Method / Paid Amount */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-white/55 pt-4">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-[#374151]">
+                  {bn ? 'ডিসকাউন্ট' : 'Discount'}
+                </label>
+                <div className="inline-flex text-[10px] rounded overflow-hidden border border-[#CBD5E1]">
+                  <button
+                    type="button"
+                    onClick={() => setDiscountType('flat')}
+                    className={`px-1.5 py-0.5 ${discountType === 'flat' ? 'bg-[#0F5132] text-white' : 'bg-white text-[#475569]'}`}
+                  >
+                    ৳
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDiscountType('pct')}
+                    className={`px-1.5 py-0.5 ${discountType === 'pct' ? 'bg-[#0F5132] text-white' : 'bg-white text-[#475569]'}`}
+                  >
+                    %
+                  </button>
+                </div>
+              </div>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+                placeholder="0"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">
+                {bn ? 'পরিবহন / ডেলিভারি' : 'Transport / Delivery'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={transportCharge}
+                onChange={(e) => setTransportCharge(e.target.value)}
+                placeholder="0"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">
+                {t.sales.paymentMethod}
+              </label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => {
+                  const next = e.target.value as PaymentMethod;
+                  setPaymentMethod(next);
+                  setPaidTouched(false);
+                }}
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+              >
+                <option value="cash">{bn ? 'নগদ (Cash)' : 'Cash'}</option>
+                <option value="bkash">{bn ? 'বিকাশ (bKash)' : 'bKash'}</option>
+                <option value="nagad">{bn ? 'নগদ অ্যাপ (Nagad)' : 'Nagad'}</option>
+                <option value="card">{bn ? 'কার্ড (Card)' : 'Card'}</option>
+                <option value="bank">{bn ? 'ব্যাংক (Bank)' : 'Bank transfer'}</option>
+                <option value="due">{bn ? 'বাকি (Due)' : 'Due / credit'}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">
+                {bn ? 'জমা / পরিশোধিত' : 'Paid amount'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                max={grandTotal}
+                step="0.01"
+                value={paidTouched ? paidInput : String(effectivePaid)}
+                onChange={(e) => {
+                  setPaidTouched(true);
+                  setPaidInput(e.target.value);
+                }}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
+              />
+            </div>
+          </div>
+
+          {/* Live Totals Summary */}
+          <div className="glass-panel-subtle rounded-xl p-4 space-y-1.5 text-sm">
+            <div className="flex justify-between text-[#4B5563]">
+              <span>{bn ? 'সাবটোটাল' : 'Subtotal'}</span>
+              <span className="font-mono tabular-nums">{formatMoney(subtotal, currency)}</span>
+            </div>
+            {discountAmount > 0 && (
+              <div className="flex justify-between text-[#B91C1C] text-xs">
+                <span>{bn ? 'ডিসকাউন্ট' : 'Discount'}</span>
+                <span className="font-mono tabular-nums">-{formatMoney(discountAmount, currency)}</span>
+              </div>
+            )}
+            {transportAmount > 0 && (
+              <div className="flex justify-between text-[#1D4ED8] text-xs">
+                <span>{bn ? 'পরিবহন চার্জ' : 'Transport charge'}</span>
+                <span className="font-mono tabular-nums">+{formatMoney(transportAmount, currency)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-semibold text-[#111827] pt-1.5 border-t border-white/60 text-base">
+              <span>{bn ? 'সর্বমোট বিল' : 'Grand total'}</span>
+              <span className="font-mono tabular-nums">{formatMoney(grandTotal, currency)}</span>
+            </div>
+            <div className="flex justify-between text-xs pt-1">
+              <span className="text-[#15803D]">{bn ? 'পরিশোধিত' : 'Paid now'}</span>
+              <span className="font-mono font-semibold tabular-nums text-[#15803D]">
+                {formatMoney(effectivePaid, currency)}
+              </span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-[#B45309]">{bn ? 'এই বিলের বাকি' : 'Invoice due'}</span>
+              <span className="font-mono font-semibold tabular-nums text-[#B45309]">
+                {formatMoney(invoiceDue, currency)}
+              </span>
+            </div>
+            {selectedCustomerId && selectedCustomerPrevDue > 0 && (
+              <div className="flex justify-between text-xs pt-1 border-t border-white/60">
+                <span className="font-medium text-[#B91C1C]">
+                  {bn ? 'মোট বাকি (পূর্বের + এই বিল)' : 'Total customer due (prev + invoice)'}
+                </span>
+                <span className="font-mono font-bold tabular-nums text-[#B91C1C]">
+                  {formatMoney(selectedCustomerPrevDue + invoiceDue, currency)}
+                </span>
+              </div>
+            )}
           </div>
 
           <div>
@@ -1076,12 +1662,12 @@ export function SalesView({
               maxLength={240}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional invoice note"
+              placeholder={bn ? 'ঐচ্ছিক নোট লিখুন' : 'Optional invoice note'}
               className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-2">
+          <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -1090,93 +1676,333 @@ export function SalesView({
               {t.common.cancel}
             </button>
             <button
+              type="button"
+              disabled={saving}
+              onClick={() => void submitSale('draft')}
+              className="px-4 py-2 text-sm font-medium text-[#6D28D9] bg-[#F5F3FF]/90 border border-[#DDD6FE] rounded-xl hover:bg-[#EDE9FE] disabled:opacity-60 whitespace-nowrap shrink-0"
+            >
+              {bn ? 'খসড়া রাখুন' : 'Save draft'}
+            </button>
+            <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0"
             >
-              {saving ? t.common.saving : t.sales.recordSale}
+              {saving ? t.common.saving : bn ? 'সম্পন্ন করুন' : 'Complete sale'}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Invoice Viewer / Print Modal */}
+      {/* Collect Due Modal */}
+      <Modal
+        open={Boolean(collectTarget)}
+        onClose={() => setCollectTarget(null)}
+        title={
+          collectTarget
+            ? `${bn ? 'বাকি আদায়' : 'Collect due'} · ${collectTarget.invoiceNo}`
+            : ''
+        }
+        maxWidth="max-w-md"
+      >
+        {collectTarget && (
+          <form onSubmit={handleCollectSubmit} className="space-y-4">
+            <div className="glass-panel-subtle rounded-xl p-3 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-[#6B7280]">{t.sales.customer}</span>
+                <span className="font-medium text-[#111827]">
+                  {collectTarget.customerName || 'Walk-in customer'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6B7280]">{bn ? 'মোট বিল' : 'Invoice total'}</span>
+                <span className="font-mono tabular-nums">{formatMoney(collectTarget.totalAmount, currency)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6B7280]">{bn ? 'বর্তমান বাকি' : 'Remaining due'}</span>
+                <span className="font-mono font-semibold tabular-nums text-[#B91C1C]">
+                  {formatMoney(getSaleDue(collectTarget), currency)}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">
+                {bn ? 'আদায়ের পরিমাণ' : 'Amount to collect'}
+              </label>
+              <input
+                type="number"
+                required
+                min="0.01"
+                max={getSaleDue(collectTarget)}
+                step="0.01"
+                value={collectAmount}
+                onChange={(e) => setCollectAmount(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">
+                {t.sales.paymentMethod}
+              </label>
+              <select
+                value={collectMethod}
+                onChange={(e) => setCollectMethod(e.target.value as AccountMethod)}
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+              >
+                <option value="cash">{bn ? 'নগদ (Cash)' : 'Cash'}</option>
+                <option value="bkash">{bn ? 'বিকাশ (bKash)' : 'bKash'}</option>
+                <option value="nagad">{bn ? 'নগদ অ্যাপ (Nagad)' : 'Nagad'}</option>
+                <option value="card">{bn ? 'কার্ড (Card)' : 'Card'}</option>
+                <option value="bank">{bn ? 'ব্যাংক (Bank)' : 'Bank'}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">{t.inventory.note}</label>
+              <input
+                type="text"
+                maxLength={240}
+                value={collectNote}
+                onChange={(e) => setCollectNote(e.target.value)}
+                placeholder={bn ? 'ঐচ্ছিক নোট' : 'Optional note'}
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCollectTarget(null)}
+                className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={collecting}
+                className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60"
+              >
+                {collecting ? t.common.saving : bn ? 'আদায় সম্পন্ন' : 'Confirm collection'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Dual Print Invoice Preview Modal (POS 80mm + A4 Full Invoice) */}
       <Modal
         open={Boolean(activeSale)}
         onClose={() => setActiveSale(null)}
         title={activeSale ? `${t.sales.invoice} ${activeSale.invoiceNo}` : ''}
+        maxWidth={printFormat === 'pos' ? 'max-w-sm' : 'max-w-2xl'}
       >
         {activeSale && (
           <div className="space-y-4">
-            <div className="flex items-start justify-between gap-4 border-b border-white/55 pb-4">
-              <div>
-                <p className="text-base font-semibold font-display text-[#111827]">
-                  {businessName || 'StockLedger'}
-                </p>
-                <p className="text-xs text-[#6B7280] mt-0.5">
-                  {shopMap.get(activeSale.shopId)?.name || activeSale.shopId}
-                </p>
-                <p className="text-xs text-[#6B7280] mt-0.5 font-mono tabular-nums">
-                  {formatTimestamp(activeSale.createdAt, language)}
-                </p>
+            {/* Format Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+              <div className="inline-flex items-center p-1 glass-panel-subtle rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setPrintFormat('a4')}
+                  className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
+                    printFormat === 'a4'
+                      ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                      : 'text-[#4B5563] hover:text-[#111827]'
+                  }`}
+                >
+                  A4 Invoice
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintFormat('pos')}
+                  className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
+                    printFormat === 'pos'
+                      ? 'bg-white/90 text-[#0F5132] shadow-sm'
+                      : 'text-[#4B5563] hover:text-[#111827]'
+                  }`}
+                >
+                  POS 80mm
+                </button>
               </div>
-              <div className="text-right text-xs text-[#4B5563]">
-                <p>{activeSale.customerName || 'Walk-in customer'}</p>
-                <p className={`mt-0.5 font-medium ${PAYMENT_COLORS[activeSale.paymentMethod].textClass}`}>
-                  {language === 'bn'
-                    ? PAYMENT_COLORS[activeSale.paymentMethod].labelBn
-                    : PAYMENT_COLORS[activeSale.paymentMethod].labelEn}
-                </p>
-              </div>
+              {activeSale.status === 'draft' && (
+                <span className="text-xs font-semibold text-[#6D28D9] px-2.5 py-1 rounded-lg bg-[#F5F3FF]">
+                  {bn ? 'খসড়া (Draft)' : 'DRAFT'}
+                </span>
+              )}
             </div>
 
-            {loadingItems ? (
-              <p className="text-sm text-[#6B7280] py-6 text-center">{t.common.loading}</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-white/55 text-left text-xs text-[#6B7280]">
-                    <th className="py-2">{t.inventory.product}</th>
-                    <th className="py-2 text-right">Qty</th>
-                    <th className="py-2 text-right">Price</th>
-                    <th className="py-2 text-right">{t.common.total}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/45">
-                  {activeItems.map((item) => (
-                    <tr key={item.id}>
-                      <td className="py-2">
-                        <p className="text-[#111827]">{item.productName}</p>
-                        <p className="text-xs font-mono text-[#6B7280]">{item.sku}</p>
-                      </td>
-                      <td className="py-2 text-right font-mono tabular-nums">{item.quantity}</td>
-                      <td className="py-2 text-right font-mono tabular-nums">
-                        {formatMoney(item.unitPrice, currency)}
-                      </td>
-                      <td className="py-2 text-right font-mono tabular-nums font-medium">
-                        {formatMoney(item.lineTotal, currency)}
-                      </td>
+            {/* Printable Area */}
+            <div
+              className={
+                printFormat === 'pos'
+                  ? 'print-area-pos mx-auto max-w-[320px] p-4 rounded-xl bg-white/80 border border-white/80 text-xs space-y-3'
+                  : 'print-area-a4 p-5 rounded-xl bg-white/80 border border-white/80 space-y-4'
+              }
+            >
+              <div
+                className={
+                  printFormat === 'pos'
+                    ? 'text-center border-b border-dashed border-[#CBD5E1] pb-2.5 space-y-0.5'
+                    : 'flex items-start justify-between gap-4 border-b border-[#E5E7EB] pb-4'
+                }
+              >
+                <div>
+                  <p
+                    className={
+                      printFormat === 'pos'
+                        ? 'text-sm font-bold text-[#111827]'
+                        : 'text-lg font-bold font-display text-[#111827]'
+                    }
+                  >
+                    {businessName || 'StockLedger'}
+                  </p>
+                  <p className="text-xs text-[#6B7280]">
+                    {shopMap.get(activeSale.shopId)?.name || activeSale.shopId}
+                  </p>
+                  <p className="text-[11px] text-[#6B7280] font-mono tabular-nums">
+                    {activeSale.invoiceNo} · {formatTimestamp(activeSale.createdAt, language)}
+                  </p>
+                </div>
+                <div className={printFormat === 'pos' ? 'pt-1 text-[#374151]' : 'text-right text-xs text-[#4B5563]'}>
+                  <p className="font-medium text-[#111827]">
+                    {activeSale.customerName || (bn ? 'ওয়াক-ইন ক্রেতা' : 'Walk-in customer')}
+                  </p>
+                  <p className={`mt-0.5 font-medium ${PAYMENT_COLORS[activeSale.paymentMethod].textClass}`}>
+                    {bn
+                      ? PAYMENT_COLORS[activeSale.paymentMethod].labelBn
+                      : PAYMENT_COLORS[activeSale.paymentMethod].labelEn}
+                  </p>
+                </div>
+              </div>
+
+              {loadingItems ? (
+                <p className="text-sm text-[#6B7280] py-6 text-center">{t.common.loading}</p>
+              ) : (
+                <table className={`w-full ${printFormat === 'pos' ? 'text-[11px]' : 'text-sm'}`}>
+                  <thead>
+                    <tr className="border-b border-[#E5E7EB] text-left text-xs text-[#6B7280]">
+                      <th className="py-1.5">{t.inventory.product}</th>
+                      <th className="py-1.5 text-right">{bn ? 'পরিমাণ' : 'Qty'}</th>
+                      <th className="py-1.5 text-right">{bn ? 'দর' : 'Price'}</th>
+                      <th className="py-1.5 text-right">{t.common.total}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {activeItems.map((item) => (
+                      <tr key={item.id}>
+                        <td className="py-1.5 pr-2">
+                          <p className="text-[#111827] font-medium">{item.productName}</p>
+                          {printFormat === 'a4' && (
+                            <p className="text-[11px] font-mono text-[#6B7280]">{item.sku}</p>
+                          )}
+                        </td>
+                        <td className="py-1.5 text-right font-mono tabular-nums">{item.quantity}</td>
+                        <td className="py-1.5 text-right font-mono tabular-nums">
+                          {formatMoney(item.unitPrice, currency)}
+                        </td>
+                        <td className="py-1.5 text-right font-mono tabular-nums font-medium">
+                          {formatMoney(item.lineTotal, currency)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
 
-            <div className="border-t border-white/55 pt-3 flex items-center justify-between">
-              <span className="text-sm font-medium text-[#374151]">{t.common.total}</span>
-              <span className="text-lg font-semibold font-mono tabular-nums text-[#111827]">
-                {formatMoney(activeSale.totalAmount, currency)}
-              </span>
+              <div
+                className={`border-t pt-2.5 space-y-1 ${
+                  printFormat === 'pos'
+                    ? 'border-dashed border-[#CBD5E1] text-[11px]'
+                    : 'border-[#E5E7EB] text-xs ml-auto max-w-xs'
+                }`}
+              >
+                <div className="flex justify-between text-[#4B5563]">
+                  <span>{bn ? 'সাবটোটাল' : 'Subtotal'}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatMoney(activeSale.subtotal ?? activeSale.totalAmount, currency)}
+                  </span>
+                </div>
+                {(activeSale.discountAmount || 0) > 0 && (
+                  <div className="flex justify-between text-[#B91C1C]">
+                    <span>{bn ? 'ডিসকাউন্ট' : 'Discount'}</span>
+                    <span className="font-mono tabular-nums">
+                      -{formatMoney(activeSale.discountAmount || 0, currency)}
+                    </span>
+                  </div>
+                )}
+                {(activeSale.transportCharge || 0) > 0 && (
+                  <div className="flex justify-between text-[#1D4ED8]">
+                    <span>{bn ? 'পরিবহন চার্জ' : 'Transport'}</span>
+                    <span className="font-mono tabular-nums">
+                      +{formatMoney(activeSale.transportCharge || 0, currency)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between font-semibold text-[#111827] pt-1 border-t border-[#E5E7EB] text-sm">
+                  <span>{bn ? 'সর্বমোট বিল' : 'Grand total'}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatMoney(activeSale.totalAmount, currency)}
+                  </span>
+                </div>
+                {(activeSale.previousDue || 0) > 0 && (
+                  <div className="flex justify-between text-[#6B7280]">
+                    <span>{bn ? 'পূর্বের বাকি' : 'Previous due'}</span>
+                    <span className="font-mono tabular-nums">
+                      {formatMoney(activeSale.previousDue || 0, currency)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between text-[#15803D]">
+                  <span>{bn ? 'পরিশোধিত' : 'Paid'}</span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    {formatMoney(getSalePaid(activeSale), currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[#B91C1C]">
+                  <span>{bn ? 'বাকি' : 'Due'}</span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    {formatMoney(getSaleDue(activeSale), currency)}
+                  </span>
+                </div>
+              </div>
+
+              {activeSale.note && (
+                <p className="text-[11px] text-[#6B7280] pt-1 border-t border-[#F1F5F9]">
+                  {bn ? 'নোট:' : 'Note:'} {activeSale.note}
+                </p>
+              )}
+
+              <p className="text-center text-[11px] text-[#9CA3AF] pt-2">
+                {bn ? 'ধন্যবাদ! আবার আসবেন।' : 'Thank you for your business!'}
+              </p>
             </div>
 
-            <div className="pt-2 flex items-center justify-end gap-2 no-print">
+            <div className="pt-1 flex flex-wrap items-center justify-end gap-2 no-print">
+              {activeSale.status !== 'draft' && getSaleDue(activeSale) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openCollectModal(activeSale)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-xl hover:bg-[#D1FAE5] whitespace-nowrap shrink-0"
+                >
+                  <Banknote className="w-4 h-4" />
+                  {bn ? 'বাকি আদায়' : 'Collect due'}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={handlePrintModal}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl whitespace-nowrap shrink-0"
               >
                 <Printer className="w-4 h-4" />
-                {t.common.print}
+                {printFormat === 'pos'
+                  ? bn
+                    ? 'POS 80mm প্রিন্ট'
+                    : 'Print POS 80mm'
+                  : bn
+                    ? 'A4 প্রিন্ট'
+                    : 'Print A4'}
               </button>
             </div>
           </div>

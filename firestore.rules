@@ -158,14 +158,22 @@ service cloud.firestore {
 
     function isValidSale(data) {
       return data.keys().hasAll(['ownerId', 'shopId', 'invoiceNo', 'paymentMethod', 'itemsCount', 'totalAmount', 'createdAt']) &&
-        data.keys().hasOnly(['ownerId', 'shopId', 'invoiceNo', 'customerName', 'paymentMethod', 'itemsCount', 'totalAmount', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'shopId', 'invoiceNo', 'customerName', 'customerId', 'paymentMethod', 'itemsCount', 'subtotal', 'discountAmount', 'transportCharge', 'totalAmount', 'paidAmount', 'dueAmount', 'previousDue', 'status', 'note', 'createdAt']) &&
         data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
         data.shopId is string && data.shopId.size() >= 1 && data.shopId.size() <= 128 && data.shopId.matches('^[a-zA-Z0-9_\\-]+$') &&
         data.invoiceNo is string && data.invoiceNo.size() >= 1 && data.invoiceNo.size() <= 40 && data.invoiceNo.matches('^[A-Za-z0-9_\\-]+$') &&
         (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 80)) &&
+        (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128)) &&
         data.paymentMethod is string && data.paymentMethod in ['cash', 'card', 'bkash', 'nagad', 'bank', 'due'] &&
         data.itemsCount is number && data.itemsCount > 0 && data.itemsCount <= 1000 &&
+        (!('subtotal' in data) || (data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000000)) &&
+        (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 10000000000)) &&
+        (!('transportCharge' in data) || (data.transportCharge is number && data.transportCharge >= 0 && data.transportCharge <= 100000000)) &&
         data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000000 &&
+        (!('paidAmount' in data) || (data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 10000000000)) &&
+        (!('dueAmount' in data) || (data.dueAmount is number && data.dueAmount >= 0 && data.dueAmount <= 10000000000)) &&
+        (!('previousDue' in data) || (data.previousDue is number && data.previousDue >= 0 && data.previousDue <= 10000000000)) &&
+        (!('status' in data) || (data.status is string && data.status in ['completed', 'draft'])) &&
         (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
         data.createdAt is timestamp;
     }
@@ -223,6 +231,40 @@ service cloud.firestore {
         data.status is string && data.status in ['active', 'disabled'] &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'openingDue', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'company', 'phone', 'address', 'group', 'openingDue', 'note', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('company' in data) || (data.company is string && data.company.size() <= 100)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 160)) &&
+        (!('group' in data) || (data.group is string && data.group.size() <= 40)) &&
+        data.openingDue is number && data.openingDue >= 0 && data.openingDue <= 10000000000 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCashTransaction(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'category', 'amount', 'paymentMethod', 'dateKey', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'shopId', 'type', 'category', 'amount', 'paymentMethod', 'customerId', 'customerName', 'saleId', 'invoiceNo', 'referenceNo', 'note', 'dateKey', 'createdAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        (!('shopId' in data) || (data.shopId is string && data.shopId.size() <= 128)) &&
+        data.type is string && data.type in ['receive', 'expense'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.amount is number && data.amount > 0 && data.amount <= 10000000000 &&
+        data.paymentMethod is string && data.paymentMethod in ['cash', 'card', 'bkash', 'nagad', 'bank'] &&
+        (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128)) &&
+        (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 80)) &&
+        (!('saleId' in data) || (data.saleId is string && data.saleId.size() <= 128)) &&
+        (!('invoiceNo' in data) || (data.invoiceNo is string && data.invoiceNo.size() <= 40)) &&
+        (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 40)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+        data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.createdAt is timestamp;
     }
 
     // ---- Admins collection (locked read-only to admins) ----
@@ -391,8 +433,24 @@ service cloud.firestore {
         incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
         isShopOwner(incoming().shopId);
-      allow update: if false;
-      allow delete: if isAdmin() && isValidId(saleId);
+      allow update: if isVerified() && isValidId(saleId) &&
+        isValidSale(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().shopId == existing().shopId &&
+        incoming().invoiceNo == existing().invoiceNo &&
+        incoming().itemsCount == existing().itemsCount &&
+        incoming().totalAmount == existing().totalAmount &&
+        incoming().createdAt == existing().createdAt &&
+        (!('paidAmount' in incoming()) || incoming().paidAmount <= incoming().totalAmount) &&
+        (!('dueAmount' in incoming()) || incoming().dueAmount <= incoming().totalAmount) &&
+        (isAdmin() || (
+          existing().ownerId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'dueAmount', 'paymentMethod', 'status', 'note'])
+        ));
+      allow delete: if isVerified() && isValidId(saleId) && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid && ('status' in existing()) && existing().status == 'draft')
+      );
 
       match /items/{itemId} {
         allow get: if isValidId(saleId) && isValidId(itemId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
@@ -475,6 +533,47 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['shopId', 'shopName', 'businessName', 'name', 'email', 'phone', 'role', 'status', 'updatedAt'])
         ));
       allow delete: if isVerified() && isValidId(staffId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---- Customers / Parties ----
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          existing().ownerId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'phone', 'address', 'group', 'openingDue', 'note', 'updatedAt'])
+        ));
+      allow delete: if isVerified() && isValidId(customerId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---- Cash Transactions (Receive / Deposit & Expense) ----
+    match /cashTransactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(txId) &&
+        isValidCashTransaction(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (!('shopId' in incoming()) || incoming().shopId == '' || isShopOwner(incoming().shopId));
+      allow update: if isVerified() && isValidId(txId) &&
+        isValidCashTransaction(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || (
+          existing().ownerId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'amount', 'paymentMethod', 'customerId', 'customerName', 'saleId', 'invoiceNo', 'referenceNo', 'note', 'dateKey'])
+        ));
+      allow delete: if isVerified() && isValidId(txId) && (existing().ownerId == request.auth.uid || isAdmin());
     }
   }
 }

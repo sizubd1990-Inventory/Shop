@@ -1,30 +1,49 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Download, Package, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Download, FileSpreadsheet, Package, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react';
 import { Modal } from '../Modal';
+import { ProductExcelImportModal } from '../ProductExcelImportModal';
 import { downloadCsv, formatMoney, formatNumber, sanitizeSku } from '../../lib/format';
+import {
+  getHardwareCategoryMeta,
+  HARDWARE_CATALOG_PRESETS,
+  HARDWARE_CATEGORIES,
+  HARDWARE_UNITS,
+} from '../../lib/hardwareCatalog';
 import type { Translations } from '../../lib/i18n';
 import { deleteProduct, saveProduct } from '../../services/inventoryService';
-import type { CurrencyCode, InventoryItem, Product, Supplier } from '../../types/inventory';
+import type { CurrencyCode, InventoryItem, LanguageCode, Product, Shop, Supplier } from '../../types/inventory';
 
 interface ProductsViewProps {
   uid: string;
+  shops?: Shop[];
   products: Product[];
   inventory: InventoryItem[];
   suppliers: Supplier[];
   currency: CurrencyCode;
+  language?: LanguageCode;
+  loadingHardwarePack?: boolean;
+  missingHardwareStockCount?: number;
+  onLoadHardwareCatalog?: () => Promise<void>;
   t: Translations;
   onNotify: (type: 'success' | 'error', text: string) => void;
 }
 
 export function ProductsView({
   uid,
+  shops = [],
   products,
   inventory,
   suppliers,
   currency,
+  language = 'en',
+  loadingHardwarePack = false,
+  missingHardwareStockCount = 0,
+  onLoadHardwareCatalog,
   t,
   onNotify,
 }: ProductsViewProps) {
+  const bn = language === 'bn';
+  const [excelOpen, setExcelOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -55,10 +74,34 @@ export function ProductsView({
     [products],
   );
 
+  const missingPresetCount = useMemo(() => {
+    const existing = new Set(products.map((p) => p.sku.toUpperCase()));
+    return HARDWARE_CATALOG_PRESETS.filter((p) => !existing.has(p.sku.toUpperCase())).length;
+  }, [products]);
+
+  const deptSummary = useMemo(() => {
+    const map = new Map<string, { count: number; units: number }>();
+    products.forEach((p) => {
+      const canonical = getHardwareCategoryMeta(p.category)?.name || p.category;
+      const cur = map.get(canonical) || { count: 0, units: 0 };
+      cur.count += 1;
+      cur.units += stockTotals.get(p.id) || 0;
+      map.set(canonical, cur);
+    });
+    return HARDWARE_CATEGORIES.map((cat) => ({
+      ...cat,
+      count: map.get(cat.name)?.count || 0,
+      units: map.get(cat.name)?.units || 0,
+    })).filter((c) => c.count > 0);
+  }, [products, stockTotals]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (catFilter !== 'all' && p.category !== catFilter) return false;
+      if (catFilter !== 'all') {
+        const canonical = getHardwareCategoryMeta(p.category)?.name || p.category;
+        if (p.category !== catFilter && canonical !== catFilter) return false;
+      }
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
@@ -163,9 +206,42 @@ export function ProductsView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold font-display text-[#111827]">{t.products.title}</h1>
-          <p className="text-sm text-[#6B7280] mt-1">{t.products.subtitle}</p>
+          <p className="text-sm text-[#6B7280] mt-1">
+            {bn
+              ? 'পাওয়ার টুলস, হ্যান্ড টুলস, রং, প্লাম্বিং, ইলেকট্রিক্যাল ও হার্ডওয়্যার পণ্য তালিকা'
+              : 'Power tools, hand tools, paints, plumbing, electrical & hardware catalog'}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onLoadHardwareCatalog && (missingPresetCount > 0 || missingHardwareStockCount > 0) && (
+            <button
+              type="button"
+              disabled={loadingHardwarePack}
+              onClick={() => void onLoadHardwareCatalog()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#1D4ED8] bg-[#EFF6FF]/85 border border-[#BFDBFE] rounded-xl hover:bg-[#DBEAFE] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Wrench className="w-4 h-4" />
+              {loadingHardwarePack
+                ? bn
+                  ? 'যোগ হচ্ছে...'
+                  : 'Loading...'
+                : missingPresetCount > 0
+                  ? bn
+                    ? `হার্ডওয়্যার পণ্য লোড (+${missingPresetCount})`
+                    : `Load Hardware Pack (+${missingPresetCount})`
+                  : bn
+                    ? `স্টক সিঙ্ক করুন (+${missingHardwareStockCount})`
+                    : `Sync Opening Stock (+${missingHardwareStockCount})`}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setExcelOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#0F5132] bg-[#ECF5F0]/85 border border-[#0F5132]/20 rounded-xl hover:bg-[#D1FAE5] transition-colors whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            {bn ? 'Excel আপলোড' : 'Import Excel'}
+          </button>
           {products.length > 0 && (
             <button
               type="button"
@@ -186,6 +262,41 @@ export function ProductsView({
           </button>
         </div>
       </div>
+
+      {/* Hardware Department Strip */}
+      {deptSummary.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+          {deptSummary.map((dept) => {
+            const active = catFilter === dept.name;
+            return (
+              <button
+                key={dept.name}
+                type="button"
+                onClick={() => setCatFilter(active ? 'all' : dept.name)}
+                className={`glass-panel rounded-xl p-3 text-left transition-all ${
+                  active ? 'ring-2 ring-[#0F5132]/40 bg-white/85' : 'hover:bg-white/65'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className="w-2 h-2 rounded-sm shrink-0"
+                    style={{ backgroundColor: dept.color }}
+                  />
+                  <span className="font-mono text-[10px] font-semibold text-[#6B7280]">
+                    {dept.prefix}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs font-semibold text-[#111827] truncate">
+                  {bn ? dept.labelBn : dept.name.split(' & ')[0]}
+                </p>
+                <p className="mt-0.5 text-[11px] font-mono tabular-nums text-[#52637A]">
+                  {dept.count} · {formatNumber(dept.units)}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
@@ -253,7 +364,7 @@ export function ProductsView({
                       ? Math.round(((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100)
                       : 0;
                   return (
-                    <tr key={p.id} className="hover:bg-white/45/60 transition-colors">
+                    <tr key={p.id} className="hover:bg-white/45 transition-colors">
                       <td className="py-3 px-6">
                         <p className="font-medium text-[#111827]">{p.name}</p>
                         {p.supplierName && (
@@ -263,7 +374,15 @@ export function ProductsView({
                       <td className="py-3 px-4 font-mono text-xs text-[#4B5563] whitespace-nowrap">
                         {p.sku}
                       </td>
-                      <td className="py-3 px-4 text-[#4B5563] whitespace-nowrap">{p.category}</td>
+                      <td className="py-3 px-4 text-[#4B5563] whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className="w-2 h-2 rounded-sm shrink-0"
+                            style={{ backgroundColor: getHardwareCategoryMeta(p.category)?.color || '#64748B' }}
+                          />
+                          {p.category}
+                        </span>
+                      </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4B5563] whitespace-nowrap">
                         {formatMoney(p.costPrice, currency)}
                       </td>
@@ -341,7 +460,7 @@ export function ProductsView({
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Cotton Polo Shirt"
+                placeholder="e.g. Bosch GSB 550 Impact Drill"
                 className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               />
             </div>
@@ -353,7 +472,7 @@ export function ProductsView({
                 maxLength={40}
                 value={sku}
                 onChange={(e) => setSku(sanitizeSku(e.target.value))}
-                placeholder="APP-001"
+                placeholder="HW-DRL-550"
                 className="w-full px-3 py-2 text-sm font-mono uppercase glass-input rounded-xl"
               />
             </div>
@@ -368,11 +487,17 @@ export function ProductsView({
                 type="text"
                 required
                 maxLength={60}
+                list="hardware-categories-datalist"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="Apparel, Electronics, Grocery..."
+                placeholder="Power Tools, Plumbing & Sanitary..."
                 className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               />
+              <datalist id="hardware-categories-datalist">
+                {HARDWARE_CATEGORIES.map((c) => (
+                  <option key={c.name} value={c.name} />
+                ))}
+              </datalist>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#374151] mb-1">{t.products.unit}</label>
@@ -380,11 +505,17 @@ export function ProductsView({
                 type="text"
                 required
                 maxLength={20}
+                list="hardware-units-datalist"
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                placeholder="pcs, kg, box, liter"
+                placeholder="pcs, set, box, tin, coil, bag"
                 className="w-full px-3 py-2 text-sm glass-input rounded-xl"
               />
+              <datalist id="hardware-units-datalist">
+                {HARDWARE_UNITS.map((u) => (
+                  <option key={u} value={u} />
+                ))}
+              </datalist>
             </div>
           </div>
 
@@ -482,6 +613,18 @@ export function ProductsView({
           </div>
         </form>
       </Modal>
+
+      <ProductExcelImportModal
+        open={excelOpen}
+        onClose={() => setExcelOpen(false)}
+        uid={uid}
+        shops={shops}
+        existingProducts={products}
+        existingInventory={inventory}
+        currency={currency}
+        language={language}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

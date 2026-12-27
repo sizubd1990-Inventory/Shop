@@ -1,8 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowDownLeft,
   ArrowLeftRight,
+  Banknote,
+  BarChart3,
   Building2,
-  CreditCard,
+  CalendarDays,
+  ChevronDown,
+  ContactRound,
+  FileText,
   History,
   LayoutDashboard,
   LogOut,
@@ -10,46 +16,47 @@ import {
   Package,
   ReceiptText,
   Settings,
-  ShieldCheck,
+  ShoppingBag,
   SlidersHorizontal,
   Truck,
+  UserCheck,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspaceData } from '../hooks/useWorkspaceData';
 import { getTranslations } from '../lib/i18n';
+import { getInventoryDocId } from '../lib/format';
+import { HARDWARE_CATALOG_PRESETS } from '../lib/hardwareCatalog';
 import {
+  loadHardwareCatalogPack,
   loadHardwareShopDemo,
   loadSampleWorkspace,
   updateUserProfile,
 } from '../services/inventoryService';
-import {
-  SAAS_PLANS,
-  SUPER_ADMIN_EMAIL,
-  type AppView,
-  type LanguageCode,
-  type PlanTier,
-} from '../types/inventory';
+import type { AppView, LanguageCode } from '../types/inventory';
 import { GlassBackdrop } from './GlassBackdrop';
 import { Toast, type ToastMessage } from './Toast';
-import { BillingView } from './views/BillingView';
+import { AccountsView, type AccountsTab } from './views/AccountsView';
+import { CustomerPaymentsView } from './views/CustomerPaymentsView';
+import { CustomersView } from './views/CustomersView';
+import { ExpenseModuleView } from './views/ExpenseModuleView';
 import { InventoryView } from './views/InventoryView';
 import { LedgerView } from './views/LedgerView';
 import { OverviewView } from './views/OverviewView';
 import { ProductsView } from './views/ProductsView';
+import { ReportsView } from './views/ReportsView';
 import { SalesView, type SalesReportTab } from './views/SalesView';
 import { SettingsView } from './views/SettingsView';
 import { ShopsView } from './views/ShopsView';
 import { StaffView } from './views/StaffView';
+import { SupplierPaymentsView } from './views/SupplierPaymentsView';
 import { SuppliersView } from './views/SuppliersView';
 import { TransfersView } from './views/TransfersView';
+import { VoucherView } from './views/VoucherView';
 
-interface WorkspaceShellProps {
-  onOpenAdminPortal?: () => void;
-}
-
-export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
+export function WorkspaceShell() {
   const { user, profile, authReady, logOut, refreshProfile } = useAuth();
   const uid = user?.uid || null;
   const {
@@ -59,6 +66,8 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
     movements,
     transfers,
     sales,
+    customers,
+    cashTransactions,
     suppliers,
     staffMembers,
     loading,
@@ -71,45 +80,79 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
   const [loadingHardware, setLoadingHardware] = useState(false);
+  const [loadingHardwarePack, setLoadingHardwarePack] = useState(false);
   const [openCreateShopSignal, setOpenCreateShopSignal] = useState(0);
+  const [openNewSaleSignal, setOpenNewSaleSignal] = useState(0);
   const [salesTab, setSalesTab] = useState<SalesReportTab>('invoices');
+  const [accountsTab, setAccountsTab] = useState<AccountsTab>('summary');
+  const [purchaseOpen, setPurchaseOpen] = useState(true);
+  const [salesMenuOpen, setSalesMenuOpen] = useState(true);
 
   const language: LanguageCode = profile?.language || 'en';
   const currency = profile?.currency || 'BDT';
-  const planTier: PlanTier = (profile?.plan as PlanTier) || 'starter';
-  const shopLimit = profile?.shopLimit ?? SAAS_PLANS[planTier].shopLimit;
-  const isSuperAdmin =
-    Boolean(user?.emailVerified) &&
-    (user?.email || '').toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
-  const isSuspended = !isSuperAdmin && profile?.accountStatus === 'suspended';
   const t = useMemo(() => getTranslations(language), [language]);
 
   const notify = (type: 'success' | 'error', text: string) => {
     setToast({ id: Date.now(), type, text });
   };
 
+  const purchaseViews: AppView[] = ['suppliers', 'products', 'inventory', 'supplier_payments', 'purchase_voucher'];
+  const salesGroupViews: AppView[] = ['sales', 'customers', 'ledger', 'customer_payments', 'sales_voucher'];
+
   const navItems: Array<{ id: AppView; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: t.nav.overview, icon: LayoutDashboard },
-    { id: 'shops', label: t.nav.shops, icon: Building2 },
+    { id: 'suppliers', label: t.nav.suppliers, icon: Truck },
     { id: 'products', label: t.nav.products, icon: Package },
     { id: 'inventory', label: t.nav.inventory, icon: SlidersHorizontal },
-    { id: 'transfers', label: t.nav.transfers, icon: ArrowLeftRight },
-    { id: 'sales', label: t.nav.sales, icon: ReceiptText },
+    { id: 'purchase_voucher', label: t.nav.purchaseVoucher, icon: FileText },
+    { id: 'supplier_payments', label: t.nav.supplierPayments, icon: Banknote },
+    { id: 'sales', label: t.nav.salesShort, icon: ReceiptText },
+    { id: 'customers', label: t.nav.customers, icon: ContactRound },
     { id: 'ledger', label: t.nav.ledger, icon: History },
-    { id: 'suppliers', label: t.nav.suppliers, icon: Truck },
+    { id: 'sales_voucher', label: t.nav.salesVoucher, icon: FileText },
+    { id: 'customer_payments', label: t.nav.customerPayments, icon: ArrowDownLeft },
+    { id: 'daily_cost', label: t.nav.dailyCost, icon: CalendarDays },
+    { id: 'shop_cost', label: t.nav.shopCost, icon: Building2 },
+    { id: 'staff_bill', label: t.nav.staffBill, icon: UserCheck },
     { id: 'staff', label: t.nav.staff, icon: Users },
-    { id: 'billing', label: t.nav.billing, icon: CreditCard },
+    { id: 'accounts', label: t.nav.accounts, icon: Wallet },
     { id: 'settings', label: t.nav.settings, icon: Settings },
+    { id: 'shops', label: t.nav.shops, icon: Building2 },
+    { id: 'transfers', label: t.nav.transfers, icon: ArrowLeftRight },
+    { id: 'reports', label: t.nav.reports, icon: BarChart3 },
+  ];
+
+  const secondaryItems: Array<{ id: AppView; label: string; icon: typeof LayoutDashboard }> = [
+    { id: 'shops', label: t.nav.shops, icon: Building2 },
+    { id: 'transfers', label: t.nav.transfers, icon: ArrowLeftRight },
+    { id: 'reports', label: t.nav.reports, icon: BarChart3 },
   ];
 
   const handleSelectView = (next: AppView) => {
     setView(next);
+    if (purchaseViews.includes(next)) setPurchaseOpen(true);
+    if (salesGroupViews.includes(next)) setSalesMenuOpen(true);
     setMobileOpen(false);
   };
 
   const handleShopChange = (nextShopId: string) => {
     setSelectedShopId(nextShopId);
-    const scopedViews: AppView[] = ['overview', 'inventory', 'sales', 'ledger'];
+    const scopedViews: AppView[] = [
+      'overview',
+      'customers',
+      'accounts',
+      'inventory',
+      'sales',
+      'reports',
+      'ledger',
+      'supplier_payments',
+      'customer_payments',
+      'purchase_voucher',
+      'sales_voucher',
+      'daily_cost',
+      'shop_cost',
+      'staff_bill',
+    ];
     if (nextShopId !== 'all' && !scopedViews.includes(view)) {
       setView('overview');
     }
@@ -132,16 +175,6 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
 
   const handleLoadHardwareShop = async () => {
     if (!uid) return;
-    if (!isSuperAdmin && shopLimit < 999 && shops.length + 2 > shopLimit) {
-      notify(
-        'error',
-        language === 'bn'
-          ? `প্ল্যান লিমিট পূর্ণ (${shops.length}/${shopLimit})। হার্ডওয়্যার শপ ও গোডাউন যোগ করতে প্ল্যান আপগ্রেড করুন।`
-          : `Plan limit reached (${shops.length}/${shopLimit}). Upgrade to add Hardware Shop & Godown.`,
-      );
-      setView('billing');
-      return;
-    }
     setLoadingHardware(true);
     try {
       const res = await loadHardwareShopDemo(uid, profile?.businessName);
@@ -153,8 +186,8 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
         'success',
         res.created
           ? language === 'bn'
-            ? 'Padma Hardware & Tools শপ, গোডাউন, ১০টি পণ্য, স্টাফ, ট্রান্সফার ও বিক্রয় রিপোর্ট তৈরি হয়েছে।'
-            : 'Padma Hardware & Tools shop, godown, 10 products, staff, transfers & sales created.'
+            ? 'Padma Hardware & Tools শপ, গোডাউন, ১০টি পণ্য, কাস্টমার, জমা-খরচ, স্টাফ ও বিক্রয় রিপোর্ট তৈরি হয়েছে।'
+            : 'Padma Hardware & Tools shop, godown, 10 products, customers, accounts, staff & sales created.'
           : language === 'bn'
             ? 'হার্ডওয়্যার শপ আগেই তৈরি করা আছে।'
             : 'Hardware shop already exists.',
@@ -163,6 +196,50 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
       notify('error', err instanceof Error ? err.message : 'Failed to create hardware shop.');
     } finally {
       setLoadingHardware(false);
+    }
+  };
+
+  const missingHardwareStockCount = useMemo(() => {
+    if (shops.length === 0 || products.length === 0) return 0;
+    const retailShop =
+      shops.find((s) => s.code === 'HW-01') ||
+      shops.find((s) => s.type === 'retail') ||
+      shops[0];
+    const godownShop = shops.find(
+      (s) => s.code === 'HW-WH' || (s.type === 'warehouse' && s.id !== retailShop.id),
+    );
+    const bySku = new Map(products.map((p) => [p.sku.toUpperCase(), p]));
+    const invIds = new Set(inventory.map((i) => i.id));
+    let count = 0;
+    HARDWARE_CATALOG_PRESETS.forEach((preset) => {
+      const p = bySku.get(preset.sku.toUpperCase());
+      if (!p) return;
+      const missingRetail = !invIds.has(getInventoryDocId(retailShop.id, p.id));
+      const missingGodown = godownShop && !invIds.has(getInventoryDocId(godownShop.id, p.id));
+      if (missingRetail || missingGodown) count += 1;
+    });
+    return count;
+  }, [shops, products, inventory]);
+
+  const handleLoadHardwareCatalog = async () => {
+    if (!uid) return;
+    setLoadingHardwarePack(true);
+    try {
+      const res = await loadHardwareCatalogPack(uid, products, suppliers, shops, inventory);
+      notify(
+        'success',
+        res.addedProducts > 0 || res.addedSuppliers > 0 || res.stockedProducts > 0
+          ? language === 'bn'
+            ? `${res.addedProducts}টি নতুন পণ্য, ${res.stockedProducts}টি পণ্যের স্টক ও ${res.addedSuppliers}টি সাপ্লায়ার আপডেট হয়েছে।`
+            : `Added ${res.addedProducts} products, stocked ${res.stockedProducts} items, and added ${res.addedSuppliers} suppliers.`
+          : language === 'bn'
+            ? 'সব হার্ডওয়্যার পণ্য ও স্টক আগেই যোগ করা আছে।'
+            : 'All hardware catalog products and stock are already loaded.',
+      );
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : 'Failed to load hardware catalog.');
+    } finally {
+      setLoadingHardwarePack(false);
     }
   };
 
@@ -227,14 +304,133 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = view === item.id;
+          {/* 1. Overview */}
+          <button
+            type="button"
+            onClick={() => handleSelectView('overview')}
+            className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+              view === 'overview'
+                ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75 shadow-[0_6px_16px_-10px_rgba(15,81,50,0.45),inset_0_1px_0_rgba(255,255,255,0.85)]'
+                : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+            }`}
+          >
+            <LayoutDashboard className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t.nav.overview}</span>
+          </button>
+
+          {/* 2. Purchase (Suppliers, Products, Stock Matrix) */}
+          <div className="space-y-0.5">
+            <button
+              type="button"
+              onClick={() => setPurchaseOpen((prev) => !prev)}
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+                purchaseViews.includes(view)
+                  ? 'bg-[#0F5132]/10 text-[#0F5132] border border-white/65'
+                  : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+              }`}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <ShoppingBag className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.nav.purchase}</span>
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform ${purchaseOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {purchaseOpen && (
+              <div className="ml-4 pl-3 border-l border-white/60 space-y-0.5 py-0.5">
+                {([
+                  ['suppliers', t.nav.suppliers, Truck],
+                  ['products', t.nav.products, Package],
+                  ['inventory', t.nav.inventory, SlidersHorizontal],
+                  ['purchase_voucher', t.nav.purchaseVoucher, FileText],
+                  ['supplier_payments', t.nav.supplierPayments, Banknote],
+                ] as const).map(([id, label, Icon]) => {
+                  const active = view === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => handleSelectView(id)}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                        active
+                          ? 'bg-[#0F5132]/14 text-[#0F5132] shadow-sm'
+                          : 'text-[#475569] hover:bg-white/55 hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Sales & POS (Sales, Customers, Stock Ledger) */}
+          <div className="space-y-0.5">
+            <button
+              type="button"
+              onClick={() => setSalesMenuOpen((prev) => !prev)}
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+                salesGroupViews.includes(view)
+                  ? 'bg-[#0F5132]/10 text-[#0F5132] border border-white/65'
+                  : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+              }`}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <ReceiptText className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.nav.sales}</span>
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform ${salesMenuOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {salesMenuOpen && (
+              <div className="ml-4 pl-3 border-l border-white/60 space-y-0.5 py-0.5">
+                {([
+                  ['sales', t.nav.salesShort, ReceiptText],
+                  ['customers', t.nav.customers, ContactRound],
+                  ['ledger', t.nav.ledger, History],
+                  ['sales_voucher', t.nav.salesVoucher, FileText],
+                  ['customer_payments', t.nav.customerPayments, ArrowDownLeft],
+                ] as const).map(([id, label, Icon]) => {
+                  const active = view === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => handleSelectView(id)}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                        active
+                          ? 'bg-[#0F5132]/14 text-[#0F5132] shadow-sm'
+                          : 'text-[#475569] hover:bg-white/55 hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 4-9 Main Buttons */}
+          {([
+            ['daily_cost', t.nav.dailyCost, CalendarDays],
+            ['shop_cost', t.nav.shopCost, Building2],
+            ['staff_bill', t.nav.staffBill, UserCheck],
+            ['staff', t.nav.staff, Users],
+            ['accounts', t.nav.accounts, Wallet],
+            ['settings', t.nav.settings, Settings],
+          ] as const).map(([id, label, Icon]) => {
+            const active = view === id;
             return (
               <button
-                key={item.id}
+                key={id}
                 type="button"
-                onClick={() => handleSelectView(item.id)}
+                onClick={() => handleSelectView(id)}
                 className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
                   active
                     ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75 shadow-[0_6px_16px_-10px_rgba(15,81,50,0.45),inset_0_1px_0_rgba(255,255,255,0.85)]'
@@ -242,10 +438,36 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
+
+          {/* Secondary tools */}
+          <div className="pt-3 mt-3 border-t border-white/55 space-y-1">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+              {language === 'bn' ? 'অন্যান্য' : 'More Tools'}
+            </p>
+            {secondaryItems.map((item) => {
+              const Icon = item.icon;
+              const active = view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectView(item.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-1.5 text-xs font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+                    active
+                      ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75'
+                      : 'text-[#475569] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="p-4 border-t border-white/60 space-y-3 shrink-0">
@@ -270,17 +492,6 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
               বাংলা
             </button>
           </div>
-
-          {isSuperAdmin && onOpenAdminPortal && (
-            <button
-              type="button"
-              onClick={onOpenAdminPortal}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white glass-dark-panel hover:brightness-110 rounded-xl transition-all"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#34D399]" />
-              {language === 'bn' ? 'সুপার অ্যাডমিন প্যানেল' : 'Admin Portal'}
-            </button>
-          )}
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -342,12 +553,24 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleSelectView('suppliers')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
+                view === 'suppliers'
+                  ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75 shadow-[0_6px_16px_-10px_rgba(15,81,50,0.45)]'
+                  : 'glass-btn-secondary text-[#0F172A]'
+              }`}
+            >
+              <Truck className="w-4 h-4 text-[#0F5132] shrink-0" />
+              <span className="hidden sm:inline">{t.nav.suppliers}</span>
+            </button>
             <select
               aria-label="Filter active shop"
               value={selectedShopId}
               onChange={(e) => handleShopChange(e.target.value)}
-              className={`px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl max-w-[180px] sm:max-w-[240px] glass-input ${
+              className={`px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl max-w-[160px] sm:max-w-[240px] glass-input ${
                 selectedShopId !== 'all'
                   ? 'text-[#0F5132] ring-1 ring-[#0F5132]/30'
                   : 'text-[#0F172A]'
@@ -385,98 +608,119 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
             </div>
           ) : (
             <>
-              {isSuspended && view !== 'billing' ? (
-                <div className="glass-panel rounded-2xl p-8 max-w-lg border-[#FECACA]">
-                  <h2 className="text-lg font-semibold font-display text-[#991B1B]">
-                    {language === 'bn' ? 'অ্যাকাউন্ট সাময়িকভাবে স্থগিত' : 'Account temporarily suspended'}
-                  </h2>
-                  <p className="mt-2 text-sm text-[#334155]">
-                    {language === 'bn'
-                      ? 'আপনার সাবস্ক্রিপশন মেয়াদ শেষ বা অ্যাকাউন্ট স্থগিত করা হয়েছে। চালু করতে প্ল্যান ও বিলিং থেকে রিনিউ রিকোয়েস্ট পাঠান।'
-                      : 'Your workspace is currently paused. Please submit a renewal or upgrade request in Plans & Billing to reactivate access.'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setView('billing')}
-                    className="mt-5 px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl"
-                  >
-                    {t.nav.billing}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {view === 'overview' && (
-                    <OverviewView
-                      shops={shops}
-                      products={products}
-                      inventory={inventory}
-                      movements={movements}
-                      sales={sales}
-                      transfers={transfers}
-                      staffMembers={staffMembers}
-                      suppliers={suppliers}
-                      businessName={profile?.businessName}
-                      planTier={planTier}
-                      shopLimit={isSuperAdmin ? 999 : shopLimit}
-                      selectedShopId={selectedShopId}
-                      currency={currency}
-                      language={language}
-                      t={t}
-                      loadingSample={loadingSample}
-                      loadingHardware={loadingHardware}
-                      hasHardwareShop={hasHardwareShop}
-                      onLoadSample={handleLoadSample}
-                      onLoadHardwareShop={handleLoadHardwareShop}
-                      onNavigate={(next) => {
-                        if (next === 'sales') setSalesTab('invoices');
-                        handleSelectView(next);
-                      }}
-                      onOpenSalesReport={(tab) => {
-                        setSalesTab(tab);
-                        setView('sales');
-                      }}
-                      onSelectShop={handleShopChange}
-                      onOpenNewShop={() => {
-                        setOpenCreateShopSignal((c) => c + 1);
-                        setView('shops');
-                      }}
-                    />
-                  )}
+              {view === 'overview' && (
+                <OverviewView
+                  shops={shops}
+                  products={products}
+                  inventory={inventory}
+                  movements={movements}
+                  sales={sales}
+                  customers={customers}
+                  cashTransactions={cashTransactions}
+                  transfers={transfers}
+                  staffMembers={staffMembers}
+                  suppliers={suppliers}
+                  businessName={profile?.businessName}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  t={t}
+                  loadingSample={loadingSample}
+                  loadingHardware={loadingHardware}
+                  hasHardwareShop={hasHardwareShop}
+                  onLoadSample={handleLoadSample}
+                  onLoadHardwareShop={handleLoadHardwareShop}
+                  onNavigate={(next) => {
+                    if (next === 'sales') setSalesTab('invoices');
+                    handleSelectView(next);
+                  }}
+                  onOpenSalesReport={(tab) => {
+                    setSalesTab(tab);
+                    setView('sales');
+                  }}
+                  onOpenAccounts={(tab) => {
+                    setAccountsTab(tab);
+                    setView('accounts');
+                  }}
+                  onOpenNewInvoice={() => {
+                    setSalesTab('invoices');
+                    setOpenNewSaleSignal((c) => c + 1);
+                    setView('sales');
+                  }}
+                  onSelectShop={handleShopChange}
+                  onOpenNewShop={() => {
+                    setOpenCreateShopSignal((c) => c + 1);
+                    setView('shops');
+                  }}
+                />
+              )}
 
-                  {view === 'shops' && uid && (
-                    <ShopsView
-                      uid={uid}
-                      shops={shops}
-                      inventory={inventory}
-                      products={products}
-                      currency={currency}
-                      language={language}
-                      t={t}
-                      openCreateSignal={openCreateShopSignal}
-                      shopLimit={isSuperAdmin ? 999 : shopLimit}
-                      hasHardwareShop={hasHardwareShop}
-                      loadingHardware={loadingHardware}
-                      onLoadHardwareShop={handleLoadHardwareShop}
-                      onUpgrade={() => setView('billing')}
-                      onEnterShop={(id) => {
-                        setSelectedShopId(id);
-                        setView('overview');
-                      }}
-                      onSelectShopForStock={(id) => {
-                        setSelectedShopId(id);
-                        setView('inventory');
-                      }}
-                      onNotify={notify}
-                    />
-                  )}
+              {view === 'customers' && uid && (
+                <CustomersView
+                  uid={uid}
+                  customers={customers}
+                  sales={sales}
+                  cashTransactions={cashTransactions}
+                  shops={shops}
+                  selectedShopId={selectedShopId}
+                  businessName={profile?.businessName || activeShopName}
+                  currency={currency}
+                  language={language}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'accounts' && uid && (
+                <AccountsView
+                  uid={uid}
+                  shops={shops}
+                  customers={customers}
+                  cashTransactions={cashTransactions}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  initialTab={accountsTab}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'shops' && uid && (
+                <ShopsView
+                  uid={uid}
+                  shops={shops}
+                  inventory={inventory}
+                  products={products}
+                  currency={currency}
+                  language={language}
+                  t={t}
+                  openCreateSignal={openCreateShopSignal}
+                  hasHardwareShop={hasHardwareShop}
+                  loadingHardware={loadingHardware}
+                  onLoadHardwareShop={handleLoadHardwareShop}
+                  onEnterShop={(id) => {
+                    setSelectedShopId(id);
+                    setView('overview');
+                  }}
+                  onSelectShopForStock={(id) => {
+                    setSelectedShopId(id);
+                    setView('inventory');
+                  }}
+                  onNotify={notify}
+                />
+              )}
 
               {view === 'products' && uid && (
                 <ProductsView
                   uid={uid}
+                  shops={shops}
                   products={products}
                   inventory={inventory}
                   suppliers={suppliers}
                   currency={currency}
+                  language={language}
+                  loadingHardwarePack={loadingHardwarePack}
+                  missingHardwareStockCount={missingHardwareStockCount}
+                  onLoadHardwareCatalog={handleLoadHardwareCatalog}
                   t={t}
                   onNotify={notify}
                 />
@@ -514,13 +758,30 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                   products={products}
                   inventory={inventory}
                   sales={sales}
+                  customers={customers}
                   selectedShopId={selectedShopId}
                   currency={currency}
                   language={language}
                   businessName={profile?.businessName || activeShopName}
                   initialTab={salesTab}
+                  openNewSaleSignal={openNewSaleSignal}
                   t={t}
                   onNotify={notify}
+                />
+              )}
+
+              {view === 'reports' && (
+                <ReportsView
+                  shops={shops}
+                  products={products}
+                  inventory={inventory}
+                  sales={sales}
+                  customers={customers}
+                  cashTransactions={cashTransactions}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  businessName={profile?.businessName || activeShopName}
                 />
               )}
 
@@ -537,7 +798,79 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
               )}
 
               {view === 'suppliers' && uid && (
-                <SuppliersView uid={uid} suppliers={suppliers} t={t} onNotify={notify} />
+                <SuppliersView
+                  uid={uid}
+                  suppliers={suppliers}
+                  products={products}
+                  inventory={inventory}
+                  shops={shops}
+                  currency={currency}
+                  language={language}
+                  t={t}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'supplier_payments' && uid && (
+                <SupplierPaymentsView
+                  uid={uid}
+                  suppliers={suppliers}
+                  products={products}
+                  inventory={inventory}
+                  movements={movements}
+                  cashTransactions={cashTransactions}
+                  shops={shops}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  businessName={profile?.businessName || activeShopName}
+                  onNotify={notify}
+                />
+              )}
+
+              {view === 'customer_payments' && uid && (
+                <CustomerPaymentsView
+                  uid={uid}
+                  customers={customers}
+                  sales={sales}
+                  cashTransactions={cashTransactions}
+                  shops={shops}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  businessName={profile?.businessName || activeShopName}
+                  onNotify={notify}
+                />
+              )}
+
+              {(view === 'purchase_voucher' || view === 'sales_voucher') && uid && (
+                <VoucherView
+                  mode={view === 'purchase_voucher' ? 'purchase' : 'sales'}
+                  uid={uid}
+                  shops={shops}
+                  products={products}
+                  suppliers={suppliers}
+                  customers={customers}
+                  selectedShopId={selectedShopId}
+                  businessName={profile?.businessName || activeShopName}
+                  currency={currency}
+                  language={language}
+                  onNotify={notify}
+                />
+              )}
+
+              {(view === 'daily_cost' || view === 'shop_cost' || view === 'staff_bill') && uid && (
+                <ExpenseModuleView
+                  mode={view}
+                  uid={uid}
+                  shops={shops}
+                  staffMembers={staffMembers}
+                  cashTransactions={cashTransactions}
+                  selectedShopId={selectedShopId}
+                  currency={currency}
+                  language={language}
+                  onNotify={notify}
+                />
               )}
 
               {view === 'staff' && uid && (
@@ -552,16 +885,6 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                 />
               )}
 
-              {view === 'billing' && uid && profile && (
-                <BillingView
-                  uid={uid}
-                  profile={profile}
-                  shopsCount={shops.length}
-                  language={language}
-                  onNotify={notify}
-                />
-              )}
-
               {view === 'settings' && uid && profile && (
                 <SettingsView
                   uid={uid}
@@ -571,8 +894,6 @@ export function WorkspaceShell({ onOpenAdminPortal }: WorkspaceShellProps) {
                   onUpdated={refreshProfile}
                   onNotify={notify}
                 />
-              )}
-                </>
               )}
             </>
           )}

@@ -133,9 +133,17 @@
         "shopId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "invoiceNo": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9_\\-]+$" },
         "customerName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "customerId": { "type": "string", "minLength": 0, "maxLength": 128 },
         "paymentMethod": { "type": "string", "enum": ["cash", "card", "bkash", "nagad", "bank", "due"] },
         "itemsCount": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "transportCharge": { "type": "number" },
         "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "previousDue": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "draft"] },
         "note": { "type": "string", "minLength": 0, "maxLength": 240 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
@@ -207,6 +215,46 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "shopId", "shopName", "name", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Shop customer / party directory with opening due balance for statements and due tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "company": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "address": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "group": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "openingDue": { "type": "number" },
+        "note": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "openingDue", "createdAt", "updatedAt"]
+    },
+    "CashTransaction": {
+      "title": "CashTransaction",
+      "description": "Accounting entry for cash receive/deposit (জমা) or expense (খরচ) linked to optional shop, customer, or invoice.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["receive", "expense"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "card", "bkash", "nagad", "bank"] },
+        "customerId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "saleId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "invoiceNo": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "referenceNo": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "note": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "category", "amount", "paymentMethod", "dateKey", "createdAt"]
     }
   },
   "firestore": {
@@ -257,6 +305,14 @@
     "/staffMembers/{staffId}": {
       "schema": { "$ref": "#/entities/StaffMember" },
       "description": "Branch managers and cashiers assigned to specific client shops."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory and opening/previous due ledger records."
+    },
+    "/cashTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/CashTransaction" },
+      "description": "Cash receive/deposit and expense accounting entries."
     }
   }
 }

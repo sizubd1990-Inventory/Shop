@@ -177,7 +177,7 @@ export function LedgerView({
                 {filtered.map((m) => {
                   const pos = m.quantityDelta >= 0;
                   return (
-                    <tr key={m.id} className="hover:bg-white/45/60 transition-colors">
+                    <tr key={m.id} className="hover:bg-white/45 transition-colors">
                       <td className="py-3 px-6 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
                         {formatTimestamp(m.createdAt, language)}
                       </td>

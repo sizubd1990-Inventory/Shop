@@ -15,6 +15,10 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  HARDWARE_CATALOG_PRESETS,
+  HARDWARE_SUPPLIER_PRESETS,
+} from '../lib/hardwareCatalog';
+import {
   createInvoiceNo,
   createSafeId,
   getInventoryDocId,
@@ -23,18 +27,18 @@ import {
 } from '../lib/format';
 import {
   FIELD_LIMITS,
-  SAAS_PLANS,
-  type AccountStatus,
+  type AccountMethod,
+  type CashTransaction,
   type CurrencyCode,
+  type Customer,
   type InventoryItem,
   type LanguageCode,
   type MovementType,
   type PaymentMethod,
-  type PlanRequest,
-  type PlanTier,
   type Product,
   type Sale,
   type SaleItem,
+  type SaleStatus,
   type Shop,
   type ShopStatus,
   type ShopType,
@@ -43,8 +47,16 @@ import {
   type StaffStatus,
   type StockTransfer,
   type Supplier,
+  type TransactionType,
   type UserProfile,
 } from '../types/inventory';
+
+export function getTodayDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 function clamp(val: string | undefined, max: number): string {
   return (val ?? '').trim().slice(0, max);
@@ -76,10 +88,6 @@ export async function ensureUserProfile(
         businessName: data.businessName,
         currency: (data.currency as CurrencyCode) || 'BDT',
         language: (data.language as LanguageCode) || 'en',
-        plan: (data.plan as PlanTier) || 'starter',
-        accountStatus: (data.accountStatus as AccountStatus) || 'active',
-        shopLimit: typeof data.shopLimit === 'number' ? data.shopLimit : 2,
-        validUntil: (data.validUntil as string) || '',
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
       };
@@ -92,10 +100,6 @@ export async function ensureUserProfile(
       businessName: `${cleanName}'s Stores`.slice(0, FIELD_LIMITS.businessNameMax),
       currency: 'BDT',
       language: 'en',
-      plan: 'starter',
-      accountStatus: 'active',
-      shopLimit: 2,
-      validUntil: '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -121,10 +125,6 @@ export async function ensureUserProfile(
       businessName: `${cleanName}'s Stores`.slice(0, FIELD_LIMITS.businessNameMax),
       currency: 'BDT',
       language: 'en',
-      plan: 'starter',
-      accountStatus: 'active',
-      shopLimit: 2,
-      validUntil: '',
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `${profilePath}/${uid}`);
@@ -638,49 +638,82 @@ export interface SaleLineInput {
 
 export interface CreateSaleInput {
   shopId: string;
+  customerId?: string;
   customerName?: string;
   paymentMethod: PaymentMethod;
+  discountAmount?: number;
+  transportCharge?: number;
+  paidAmount?: number;
+  previousDue?: number;
+  status?: SaleStatus;
   note?: string;
   items: SaleLineInput[];
 }
 
-export async function createSaleInvoice(uid: string, input: CreateSaleInput): Promise<{ id: string; invoiceNo: string }> {
+export async function createSaleInvoice(
+  uid: string,
+  input: CreateSaleInput,
+): Promise<{ id: string; invoiceNo: string }> {
   if (!input.items.length) {
     throw new Error('Add at least one product to record a sale.');
   }
   const saleId = createSafeId('sale');
   const invoiceNo = createInvoiceNo();
   const saleRef = doc(db, 'sales', saleId);
+  const status: SaleStatus = input.status === 'draft' ? 'draft' : 'completed';
 
   try {
     await runTransaction(db, async (tx) => {
-      // Read all inventory docs first (Firestore transaction requirement)
-      const invSnaps = await Promise.all(
-        input.items.map((line) =>
-          tx.get(doc(db, 'inventory', getInventoryDocId(input.shopId, line.product.id))),
-        ),
-      );
+      const invSnaps =
+        status === 'completed'
+          ? await Promise.all(
+              input.items.map((line) =>
+                tx.get(doc(db, 'inventory', getInventoryDocId(input.shopId, line.product.id))),
+              ),
+            )
+          : [];
 
-      let totalAmount = 0;
+      let subtotal = 0;
       let itemsCount = 0;
 
       input.items.forEach((line, idx) => {
-        const snap = invSnaps[idx];
-        const prevQty = snap.exists() ? Number(snap.data().quantity || 0) : 0;
         const qty = clampNum(line.quantity, 1, 10000000);
-        if (prevQty < qty) {
-          throw new Error(`Not enough stock for ${line.product.name} (available: ${prevQty}).`);
-        }
         const price = clampNum(line.unitPrice, 0, 100000000);
         const lineTotal = qty * price;
-        totalAmount += lineTotal;
+        subtotal += lineTotal;
         itemsCount += qty;
 
-        const invRef = doc(db, 'inventory', getInventoryDocId(input.shopId, line.product.id));
-        tx.update(invRef, {
-          quantity: prevQty - qty,
-          updatedAt: serverTimestamp(),
-        });
+        if (status === 'completed') {
+          const snap = invSnaps[idx];
+          const prevQty = snap.exists() ? Number(snap.data().quantity || 0) : 0;
+          if (prevQty < qty) {
+            throw new Error(`Not enough stock for ${line.product.name} (available: ${prevQty}).`);
+          }
+          const invRef = doc(db, 'inventory', getInventoryDocId(input.shopId, line.product.id));
+          tx.update(invRef, {
+            quantity: prevQty - qty,
+            updatedAt: serverTimestamp(),
+          });
+
+          const movRef = doc(db, 'stockMovements', createSafeId('movs'));
+          tx.set(movRef, {
+            ownerId: uid,
+            shopId: input.shopId,
+            productId: line.product.id,
+            type: 'sale',
+            quantityDelta: -qty,
+            previousQty: prevQty,
+            newQty: prevQty - qty,
+            unitPrice: price,
+            totalAmount: lineTotal,
+            referenceNo: invoiceNo,
+            note: clamp(
+              input.note || (input.customerName ? `Sale to ${input.customerName}` : 'POS sale'),
+              FIELD_LIMITS.noteMax,
+            ),
+            createdAt: serverTimestamp(),
+          });
+        }
 
         const itemRef = doc(db, 'sales', saleId, 'items', createSafeId('li'));
         tx.set(itemRef, {
@@ -692,35 +725,71 @@ export async function createSaleInvoice(uid: string, input: CreateSaleInput): Pr
           unitPrice: price,
           lineTotal,
         });
-
-        const movRef = doc(db, 'stockMovements', createSafeId('movs'));
-        tx.set(movRef, {
-          ownerId: uid,
-          shopId: input.shopId,
-          productId: line.product.id,
-          type: 'sale',
-          quantityDelta: -qty,
-          previousQty: prevQty,
-          newQty: prevQty - qty,
-          unitPrice: price,
-          totalAmount: lineTotal,
-          referenceNo: invoiceNo,
-          note: clamp(input.note || (input.customerName ? `Sale to ${input.customerName}` : 'POS sale'), FIELD_LIMITS.noteMax),
-          createdAt: serverTimestamp(),
-        });
       });
 
-      tx.set(saleRef, {
+      const discountAmount = Math.min(subtotal, clampNum(input.discountAmount ?? 0, 0, 10000000000));
+      const transportCharge = clampNum(input.transportCharge ?? 0, 0, 100000000);
+      const totalAmount = Math.max(0, subtotal - discountAmount + transportCharge);
+      const rawPaid =
+        input.paidAmount !== undefined
+          ? clampNum(input.paidAmount, 0, totalAmount)
+          : input.paymentMethod === 'due'
+            ? 0
+            : totalAmount;
+      const paidAmount = status === 'draft' ? 0 : rawPaid;
+      const dueAmount = status === 'draft' ? totalAmount : Math.max(0, totalAmount - paidAmount);
+      const effectiveMethod: PaymentMethod =
+        paidAmount <= 0 && totalAmount > 0 ? 'due' : input.paymentMethod;
+      const cleanCustomerName = clamp(input.customerName || 'Walk-in customer', FIELD_LIMITS.customerMax);
+
+      const salePayload: Record<string, unknown> = {
         ownerId: uid,
         shopId: input.shopId,
         invoiceNo,
-        customerName: clamp(input.customerName || 'Walk-in customer', FIELD_LIMITS.customerMax),
-        paymentMethod: input.paymentMethod,
+        customerName: cleanCustomerName,
+        paymentMethod: effectiveMethod,
         itemsCount,
+        subtotal,
+        discountAmount,
+        transportCharge,
         totalAmount,
+        paidAmount,
+        dueAmount,
+        previousDue: clampNum(input.previousDue ?? 0, 0, 10000000000),
+        status,
         note: clamp(input.note, FIELD_LIMITS.noteMax),
         createdAt: serverTimestamp(),
-      });
+      };
+      if (input.customerId) {
+        salePayload.customerId = clamp(input.customerId, FIELD_LIMITS.idMax);
+      }
+
+      tx.set(saleRef, salePayload);
+
+      // Auto-record Receive (জমা) entry for completed invoices with paid amount
+      if (status === 'completed' && paidAmount > 0) {
+        const acctMethod: AccountMethod =
+          effectiveMethod === 'due' ? 'cash' : (effectiveMethod as AccountMethod);
+        const txPayload: Record<string, unknown> = {
+          ownerId: uid,
+          shopId: input.shopId,
+          type: 'receive' as TransactionType,
+          category: 'Invoice Sales',
+          amount: paidAmount,
+          paymentMethod: acctMethod,
+          customerName: cleanCustomerName,
+          saleId,
+          invoiceNo,
+          referenceNo: invoiceNo,
+          note: clamp(input.note || `Payment for ${invoiceNo}`, FIELD_LIMITS.noteMax),
+          dateKey: getTodayDateKey(),
+          createdAt: serverTimestamp(),
+        };
+        if (input.customerId) {
+          txPayload.customerId = clamp(input.customerId, FIELD_LIMITS.idMax);
+        }
+        tx.set(doc(db, 'cashTransactions', createSafeId('ctx')), txPayload);
+      }
     });
 
     return { id: saleId, invoiceNo };
@@ -729,6 +798,157 @@ export async function createSaleInvoice(uid: string, input: CreateSaleInput): Pr
       throw error;
     }
     handleFirestoreError(error, OperationType.WRITE, `sales/${saleId}`);
+  }
+}
+
+export async function finalizeDraftInvoice(uid: string, sale: Sale): Promise<void> {
+  if (sale.status !== 'draft') return;
+  const items = await fetchSaleItems(uid, sale.id);
+  if (!items.length) {
+    throw new Error('Draft invoice has no line items.');
+  }
+  const saleRef = doc(db, 'sales', sale.id);
+  try {
+    await runTransaction(db, async (tx) => {
+      const invSnaps = await Promise.all(
+        items.map((line) =>
+          tx.get(doc(db, 'inventory', getInventoryDocId(sale.shopId, line.productId))),
+        ),
+      );
+      items.forEach((line, idx) => {
+        const snap = invSnaps[idx];
+        const prevQty = snap.exists() ? Number(snap.data().quantity || 0) : 0;
+        if (prevQty < line.quantity) {
+          throw new Error(`Not enough stock for ${line.productName} (available: ${prevQty}).`);
+        }
+        tx.update(doc(db, 'inventory', getInventoryDocId(sale.shopId, line.productId)), {
+          quantity: prevQty - line.quantity,
+          updatedAt: serverTimestamp(),
+        });
+        tx.set(doc(db, 'stockMovements', createSafeId('movs')), {
+          ownerId: uid,
+          shopId: sale.shopId,
+          productId: line.productId,
+          type: 'sale',
+          quantityDelta: -line.quantity,
+          previousQty: prevQty,
+          newQty: prevQty - line.quantity,
+          unitPrice: line.unitPrice,
+          totalAmount: line.lineTotal,
+          referenceNo: sale.invoiceNo,
+          note: clamp(`Finalized ${sale.invoiceNo}`, FIELD_LIMITS.noteMax),
+          createdAt: serverTimestamp(),
+        });
+      });
+
+      const paidAmount = sale.paymentMethod === 'due' ? 0 : sale.totalAmount;
+      const dueAmount = Math.max(0, sale.totalAmount - paidAmount);
+      tx.update(saleRef, {
+        status: 'completed',
+        paidAmount,
+        dueAmount,
+      });
+
+      if (paidAmount > 0) {
+        const acctMethod: AccountMethod =
+          sale.paymentMethod === 'due' ? 'cash' : (sale.paymentMethod as AccountMethod);
+        const txPayload: Record<string, unknown> = {
+          ownerId: uid,
+          shopId: sale.shopId,
+          type: 'receive' as TransactionType,
+          category: 'Invoice Sales',
+          amount: paidAmount,
+          paymentMethod: acctMethod,
+          customerName: clamp(sale.customerName || 'Walk-in customer', FIELD_LIMITS.customerMax),
+          saleId: sale.id,
+          invoiceNo: sale.invoiceNo,
+          referenceNo: sale.invoiceNo,
+          note: clamp(`Finalized ${sale.invoiceNo}`, FIELD_LIMITS.noteMax),
+          dateKey: getTodayDateKey(),
+          createdAt: serverTimestamp(),
+        };
+        if (sale.customerId) {
+          txPayload.customerId = sale.customerId;
+        }
+        tx.set(doc(db, 'cashTransactions', createSafeId('ctx')), txPayload);
+      }
+    });
+  } catch (error) {
+    if (error instanceof Error && (error.message.startsWith('Not enough stock') || error.message.startsWith('Draft'))) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, `sales/${sale.id}`);
+  }
+}
+
+export async function deleteDraftInvoice(saleId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'sales', saleId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `sales/${saleId}`);
+  }
+}
+
+export async function collectSaleDue(
+  uid: string,
+  sale: Sale,
+  amount: number,
+  paymentMethod: AccountMethod,
+  note?: string,
+): Promise<void> {
+  const saleRef = doc(db, 'sales', sale.id);
+  const currentDue =
+    sale.dueAmount !== undefined
+      ? sale.dueAmount
+      : sale.paymentMethod === 'due'
+        ? sale.totalAmount
+        : 0;
+  const currentPaid =
+    sale.paidAmount !== undefined ? sale.paidAmount : Math.max(0, sale.totalAmount - currentDue);
+  const collectAmt = Math.min(currentDue, clampNum(amount, 0.01, 10000000000));
+  if (collectAmt <= 0) {
+    throw new Error('This invoice has no remaining due.');
+  }
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(saleRef);
+      if (!snap.exists()) {
+        throw new Error('Invoice not found.');
+      }
+      const nextPaid = Math.min(sale.totalAmount, currentPaid + collectAmt);
+      const nextDue = Math.max(0, sale.totalAmount - nextPaid);
+      tx.update(saleRef, {
+        paidAmount: nextPaid,
+        dueAmount: nextDue,
+        paymentMethod: nextDue === 0 ? paymentMethod : sale.paymentMethod,
+      });
+
+      const txPayload: Record<string, unknown> = {
+        ownerId: uid,
+        shopId: sale.shopId,
+        type: 'receive' as TransactionType,
+        category: 'Due Collection',
+        amount: collectAmt,
+        paymentMethod,
+        customerName: clamp(sale.customerName || 'Walk-in customer', FIELD_LIMITS.customerMax),
+        saleId: sale.id,
+        invoiceNo: sale.invoiceNo,
+        referenceNo: sale.invoiceNo,
+        note: clamp(note || `Due collected for ${sale.invoiceNo}`, FIELD_LIMITS.noteMax),
+        dateKey: getTodayDateKey(),
+        createdAt: serverTimestamp(),
+      };
+      if (sale.customerId) {
+        txPayload.customerId = sale.customerId;
+      }
+      tx.set(doc(db, 'cashTransactions', createSafeId('ctx')), txPayload);
+    });
+  } catch (error) {
+    if (error instanceof Error && (error.message.includes('remaining due') || error.message.includes('not found'))) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.WRITE, `sales/${sale.id}`);
   }
 }
 
@@ -1390,8 +1610,102 @@ export async function loadHardwareShopDemo(uid: string, businessName?: string): 
         customerName: s.customerName,
         paymentMethod: s.paymentMethod,
         itemsCount,
+        subtotal: totalAmount,
+        discountAmount: 0,
+        transportCharge: 0,
         totalAmount,
+        paidAmount: s.paymentMethod === 'due' ? 0 : totalAmount,
+        dueAmount: s.paymentMethod === 'due' ? totalAmount : 0,
+        previousDue: 0,
+        status: 'completed',
         note: s.note,
+        createdAt: serverTimestamp(),
+      });
+    });
+
+    // Sample Customers (opening/previous due ready for statements)
+    const custRahimId = createSafeId('cust');
+    const custKarimId = createSafeId('cust');
+    const custHasanId = createSafeId('cust');
+    batch2.set(doc(db, 'customers', custRahimId), {
+      ownerId: uid,
+      name: 'Rahim Construction',
+      company: 'Rahim Builders Ltd',
+      phone: '01711-223344',
+      address: 'Mirpur 10, Dhaka',
+      group: 'Contractor',
+      openingDue: 5000,
+      note: 'Regular site supply account',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch2.set(doc(db, 'customers', custKarimId), {
+      ownerId: uid,
+      name: 'Karim Builders',
+      company: 'Karim Civil Works',
+      phone: '01811-556677',
+      address: 'Uttara Sector 11, Dhaka',
+      group: 'Contractor',
+      openingDue: 0,
+      note: 'Credit terms: 7 days',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch2.set(doc(db, 'customers', custHasanId), {
+      ownerId: uid,
+      name: 'Hasan Electrician',
+      company: '',
+      phone: '01911-889900',
+      address: 'Nawabpur, Dhaka',
+      group: 'Retail',
+      openingDue: 0,
+      note: 'Frequent drill & tools buyer',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    // Sample Receive & Expense Entries (populates Babsaye Dashboard model immediately)
+    const todayKey = getTodayDateKey();
+    const rxSeeds: Array<{ category: string; amount: number; method: AccountMethod; cust?: string; custId?: string; note: string }> = [
+      { category: 'Invoice Sales', amount: 4360, method: 'cash', note: 'Counter cash sales INV-HW-1001' },
+      { category: 'Invoice Sales', amount: 4500, method: 'bkash', cust: 'Hasan Electrician', custId: custHasanId, note: 'Paid via bKash INV-HW-1002' },
+      { category: 'Invoice Sales', amount: 6450, method: 'nagad', cust: 'Sadia Interiors', note: 'Exterior paint INV-HW-1003' },
+      { category: 'Invoice Sales', amount: 6200, method: 'card', cust: 'City Plumbing Works', note: 'POS card INV-HW-1004' },
+    ];
+    rxSeeds.forEach((rx) => {
+      const payload: Record<string, unknown> = {
+        ownerId: uid,
+        shopId: retailId,
+        type: 'receive',
+        category: rx.category,
+        amount: rx.amount,
+        paymentMethod: rx.method,
+        customerName: rx.cust || 'Walk-in customer',
+        referenceNo: '',
+        note: rx.note,
+        dateKey: todayKey,
+        createdAt: serverTimestamp(),
+      };
+      if (rx.custId) payload.customerId = rx.custId;
+      batch2.set(doc(db, 'cashTransactions', createSafeId('ctx')), payload);
+    });
+
+    const exSeeds: Array<{ category: string; amount: number; method: AccountMethod; note: string }> = [
+      { category: 'Transport & Delivery', amount: 850, method: 'cash', note: 'Pickup van from Keraniganj godown' },
+      { category: 'Utilities', amount: 1450, method: 'bkash', note: 'Electricity bill HW-01' },
+      { category: 'Tea & Snacks', amount: 320, method: 'cash', note: 'Staff & customer refreshment' },
+    ];
+    exSeeds.forEach((ex) => {
+      batch2.set(doc(db, 'cashTransactions', createSafeId('ctx')), {
+        ownerId: uid,
+        shopId: retailId,
+        type: 'expense',
+        category: ex.category,
+        amount: ex.amount,
+        paymentMethod: ex.method,
+        referenceNo: '',
+        note: ex.note,
+        dateKey: todayKey,
         createdAt: serverTimestamp(),
       });
     });
@@ -1403,148 +1717,340 @@ export async function loadHardwareShopDemo(uid: string, businessName?: string): 
   }
 }
 
-// ---- SaaS Plan Requests ----
-export interface PlanRequestInput {
-  businessName: string;
-  requestedPlan: 'business' | 'pro';
-  paymentMethod: 'bkash' | 'nagad' | 'bank' | 'card';
-  transactionRef?: string;
-  note?: string;
-}
+// ---- Idempotent 24-Item Hardware Catalog Pack Loader ----
+export async function loadHardwareCatalogPack(
+  uid: string,
+  existingProducts: Product[],
+  existingSuppliers: Supplier[],
+  shops: Shop[],
+  existingInventory: InventoryItem[] = [],
+): Promise<{ addedProducts: number; addedSuppliers: number; stockedProducts: number }> {
+  const existingBySku = new Map(existingProducts.map((p) => [p.sku.toUpperCase(), p]));
+  const existingSupNames = new Set(existingSuppliers.map((s) => s.name.trim().toLowerCase()));
+  const existingInvIds = new Set(existingInventory.map((i) => i.id));
 
-export async function submitPlanRequest(uid: string, input: PlanRequestInput): Promise<string> {
-  const id = createSafeId('preq');
-  try {
-    await setDoc(doc(db, 'planRequests', id), {
-      ownerId: uid,
-      businessName: clamp(input.businessName, FIELD_LIMITS.businessNameMax) || 'Workspace',
-      requestedPlan: input.requestedPlan,
-      paymentMethod: input.paymentMethod,
-      transactionRef: clamp(input.transactionRef, FIELD_LIMITS.txRefMax),
-      note: clamp(input.note, FIELD_LIMITS.noteMax),
-      status: 'pending',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+  const toAddProducts = HARDWARE_CATALOG_PRESETS.filter(
+    (p) => !existingBySku.has(p.sku.toUpperCase()),
+  );
+  const toAddSuppliers = HARDWARE_SUPPLIER_PRESETS.filter(
+    (s) => !existingSupNames.has(s.name.trim().toLowerCase()),
+  );
+
+  const retailShop =
+    shops.find((s) => s.code === 'HW-01') ||
+    shops.find((s) => s.type === 'retail') ||
+    shops[0];
+  const godownShop =
+    retailShop
+      ? shops.find((s) => s.code === 'HW-WH') ||
+        shops.find((s) => s.type === 'warehouse' && s.id !== retailShop.id)
+      : undefined;
+
+  // Also detect any previously created preset products missing opening stock (e.g. from an interrupted run)
+  const existingMissingStock: Array<{ id: string; preset: (typeof HARDWARE_CATALOG_PRESETS)[number] }> = [];
+  if (retailShop) {
+    HARDWARE_CATALOG_PRESETS.forEach((preset) => {
+      const existing = existingBySku.get(preset.sku.toUpperCase());
+      if (!existing) return;
+      const retailInvId = getInventoryDocId(retailShop.id, existing.id);
+      const missingRetail = !existingInvIds.has(retailInvId);
+      const missingGodown =
+        godownShop && !existingInvIds.has(getInventoryDocId(godownShop.id, existing.id));
+      if (missingRetail || missingGodown) {
+        existingMissingStock.push({ id: existing.id, preset });
+      }
     });
-    return id;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `planRequests/${id}`);
   }
-}
 
-export async function fetchMyPlanRequests(uid: string): Promise<PlanRequest[]> {
+  if (toAddProducts.length === 0 && toAddSuppliers.length === 0 && existingMissingStock.length === 0) {
+    return { addedProducts: 0, addedSuppliers: 0, stockedProducts: 0 };
+  }
+
   try {
-    const q = query(collection(db, 'planRequests'), where('ownerId', '==', uid), limit(30));
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<PlanRequest, 'id'>) }))
-      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    const createdProducts: Array<{ id: string; preset: (typeof HARDWARE_CATALOG_PRESETS)[number] }> = [];
+
+    if (toAddProducts.length > 0 || toAddSuppliers.length > 0) {
+      const batch1 = writeBatch(db);
+
+      toAddProducts.forEach((preset) => {
+        const id = createSafeId('prod');
+        createdProducts.push({ id, preset });
+        batch1.set(doc(db, 'products', id), {
+          ownerId: uid,
+          name: clamp(preset.name, FIELD_LIMITS.productNameMax),
+          sku: sanitizeSku(preset.sku),
+          category: clamp(preset.category, FIELD_LIMITS.categoryMax),
+          unit: clamp(preset.unit, FIELD_LIMITS.unitMax) || 'pcs',
+          costPrice: preset.costPrice,
+          sellingPrice: preset.sellingPrice,
+          reorderLevel: preset.reorderLevel,
+          supplierName: clamp(preset.supplierName, FIELD_LIMITS.supplierNameMax),
+          notes: clamp(preset.notes, FIELD_LIMITS.notesMax),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+
+      toAddSuppliers.forEach((sup) => {
+        batch1.set(doc(db, 'suppliers', createSafeId('sup')), {
+          ownerId: uid,
+          name: clamp(sup.name, FIELD_LIMITS.supplierNameMax),
+          contactPerson: clamp(sup.contactPerson, FIELD_LIMITS.managerNameMax),
+          phone: clamp(sup.phone, FIELD_LIMITS.phoneMax),
+          address: clamp(sup.address, FIELD_LIMITS.addressMax),
+          category: clamp(sup.category, FIELD_LIMITS.categoryMax),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+
+      await batch1.commit();
+    }
+
+    // Seed initial opening stock in small chunks (<= 8 products per batch)
+    // to stay well under Firestore's 20 unique get()/exists() rule lookups per batch.
+    const toStock = [...createdProducts, ...existingMissingStock];
+    let stockedProducts = 0;
+
+    if (toStock.length > 0 && retailShop) {
+      const CHUNK_SIZE = 8;
+      for (let i = 0; i < toStock.length; i += CHUNK_SIZE) {
+        const chunk = toStock.slice(i, i + CHUNK_SIZE);
+        const stockBatch = writeBatch(db);
+        let ops = 0;
+
+        chunk.forEach(({ id, preset }) => {
+          const retailInvId = getInventoryDocId(retailShop.id, id);
+          if (!existingInvIds.has(retailInvId)) {
+            stockBatch.set(doc(db, 'inventory', retailInvId), {
+              ownerId: uid,
+              shopId: retailShop.id,
+              productId: id,
+              quantity: preset.retailQty,
+              reorderLevel: preset.reorderLevel,
+              shelfLocation: preset.shelf,
+              updatedAt: serverTimestamp(),
+            });
+            ops += 1;
+
+            if (preset.retailQty > 0) {
+              stockBatch.set(doc(db, 'stockMovements', createSafeId('movs')), {
+                ownerId: uid,
+                shopId: retailShop.id,
+                productId: id,
+                type: 'stock_in',
+                quantityDelta: preset.retailQty,
+                previousQty: 0,
+                newQty: preset.retailQty,
+                unitPrice: preset.costPrice,
+                totalAmount: preset.retailQty * preset.costPrice,
+                referenceNo: `INIT-${preset.sku}`.slice(0, FIELD_LIMITS.refMax),
+                note: 'Hardware catalog opening stock',
+                createdAt: serverTimestamp(),
+              });
+              ops += 1;
+            }
+          }
+
+          if (godownShop) {
+            const godownInvId = getInventoryDocId(godownShop.id, id);
+            if (!existingInvIds.has(godownInvId)) {
+              stockBatch.set(doc(db, 'inventory', godownInvId), {
+                ownerId: uid,
+                shopId: godownShop.id,
+                productId: id,
+                quantity: preset.godownQty,
+                reorderLevel: preset.reorderLevel,
+                shelfLocation: `WH-${preset.shelf}`.slice(0, FIELD_LIMITS.shelfMax),
+                updatedAt: serverTimestamp(),
+              });
+              ops += 1;
+            }
+          }
+
+          stockedProducts += 1;
+        });
+
+        if (ops > 0) {
+          await stockBatch.commit();
+        }
+      }
+    }
+
+    return {
+      addedProducts: toAddProducts.length,
+      addedSuppliers: toAddSuppliers.length,
+      stockedProducts,
+    };
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'planRequests');
+    handleFirestoreError(error, OperationType.WRITE, 'hardware-catalog-pack');
   }
 }
 
-// ---- Super Admin Management ----
-export async function fetchAllClientsForAdmin(): Promise<UserProfile[]> {
-  try {
-    const snap = await getDocs(query(collection(db, 'users'), limit(200)));
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) }))
-      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'users');
-  }
+export interface ExcelProductRowInput {
+  name: string;
+  sku: string;
+  category: string;
+  unit: string;
+  costPrice: number;
+  sellingPrice: number;
+  reorderLevel: number;
+  stockQty: number;
+  shelfLocation?: string;
+  supplierName?: string;
+  notes?: string;
 }
 
-export async function fetchAllShopsForAdmin(): Promise<Shop[]> {
-  try {
-    const snap = await getDocs(query(collection(db, 'shops'), limit(500)));
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Shop, 'id'>) }));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'shops');
-  }
-}
-
-export async function fetchAllPlanRequestsForAdmin(): Promise<PlanRequest[]> {
-  try {
-    const snap = await getDocs(query(collection(db, 'planRequests'), limit(150)));
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<PlanRequest, 'id'>) }))
-      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'planRequests');
-  }
-}
-
-export async function fetchAllStaffForAdmin(): Promise<StaffMember[]> {
-  try {
-    const snap = await getDocs(query(collection(db, 'staffMembers'), limit(500)));
-    return snap.docs
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<StaffMember, 'id'>) }))
-      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'staffMembers');
-  }
-}
-
-export async function updateClientAccountByAdmin(
-  clientUid: string,
-  updates: {
-    plan: PlanTier;
-    accountStatus: AccountStatus;
-    validUntil: string;
+export async function importProductsFromExcel(
+  uid: string,
+  rows: ExcelProductRowInput[],
+  options: {
+    existingProducts: Product[];
+    existingInventory: InventoryItem[];
+    updateExisting: boolean;
+    shopId?: string;
   },
-): Promise<void> {
-  const shopLimit = SAAS_PLANS[updates.plan].shopLimit;
-  try {
-    await updateDoc(doc(db, 'users', clientUid), {
-      plan: updates.plan,
-      accountStatus: updates.accountStatus,
-      shopLimit,
-      validUntil: clamp(updates.validUntil, 20),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${clientUid}`);
-  }
-}
+): Promise<{ created: number; updated: number; skipped: number; stocked: number }> {
+  const existingBySku = new Map(options.existingProducts.map((p) => [p.sku.toUpperCase(), p]));
+  const existingInvById = new Map(options.existingInventory.map((i) => [i.id, i]));
 
-function addDaysIso(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
+  const prodCreates: Array<{ id: string; row: ExcelProductRowInput; sku: string }> = [];
+  const prodUpdates: Array<{ id: string; row: ExcelProductRowInput; sku: string }> = [];
+  let skipped = 0;
 
-export async function approvePlanRequestByAdmin(req: PlanRequest): Promise<void> {
-  try {
-    const batch = writeBatch(db);
-    const planMeta = SAAS_PLANS[req.requestedPlan];
-    batch.update(doc(db, 'users', req.ownerId), {
-      plan: req.requestedPlan,
-      accountStatus: 'active',
-      shopLimit: planMeta.shopLimit,
-      validUntil: addDaysIso(30),
-      updatedAt: serverTimestamp(),
-    });
-    batch.update(doc(db, 'planRequests', req.id), {
-      status: 'approved',
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `planRequests/${req.id}`);
-  }
-}
+  rows.forEach((row) => {
+    const cleanSku = sanitizeSku(row.sku);
+    const cleanName = clamp(row.name, FIELD_LIMITS.productNameMax);
+    if (!cleanName || !cleanSku) {
+      skipped += 1;
+      return;
+    }
+    const existing = existingBySku.get(cleanSku.toUpperCase());
+    if (existing) {
+      if (options.updateExisting) {
+        prodUpdates.push({ id: existing.id, row, sku: cleanSku });
+      } else {
+        skipped += 1;
+      }
+    } else {
+      prodCreates.push({ id: createSafeId('prod'), row, sku: cleanSku });
+    }
+  });
 
-export async function rejectPlanRequestByAdmin(reqId: string, note?: string): Promise<void> {
   try {
-    await updateDoc(doc(db, 'planRequests', reqId), {
-      status: 'rejected',
-      note: clamp(note, FIELD_LIMITS.noteMax),
-      updatedAt: serverTimestamp(),
-    });
+    // 1. Commit product creates/updates in batches <= 250 writes (0 rule lookups per doc)
+    const prodOps = [
+      ...prodCreates.map((c) => ({ kind: 'create' as const, ...c })),
+      ...prodUpdates.map((u) => ({ kind: 'update' as const, ...u })),
+    ];
+
+    const PROD_BATCH = 250;
+    for (let i = 0; i < prodOps.length; i += PROD_BATCH) {
+      const chunk = prodOps.slice(i, i + PROD_BATCH);
+      const batch = writeBatch(db);
+      chunk.forEach(({ kind, id, row, sku }) => {
+        const baseData = {
+          name: clamp(row.name, FIELD_LIMITS.productNameMax),
+          sku,
+          category: clamp(row.category || 'Hardware', FIELD_LIMITS.categoryMax),
+          unit: clamp(row.unit || 'pcs', FIELD_LIMITS.unitMax) || 'pcs',
+          costPrice: clampNum(row.costPrice, 0, 100000000),
+          sellingPrice: clampNum(row.sellingPrice, 0, 100000000),
+          reorderLevel: clampNum(Math.round(row.reorderLevel), 0, 1000000),
+          supplierName: clamp(row.supplierName, FIELD_LIMITS.supplierNameMax),
+          notes: clamp(row.notes, FIELD_LIMITS.notesMax),
+          updatedAt: serverTimestamp(),
+        };
+        if (kind === 'create') {
+          batch.set(doc(db, 'products', id), {
+            ...baseData,
+            ownerId: uid,
+            createdAt: serverTimestamp(),
+          });
+        } else {
+          batch.update(doc(db, 'products', id), baseData);
+        }
+      });
+      await batch.commit();
+    }
+
+    // 2. Commit opening stock + movements in chunks of <= 8 products per batch
+    // to stay well under Firestore's 20 unique get()/exists() rule lookups per batch.
+    let stocked = 0;
+    if (options.shopId) {
+      const toStock = prodOps.filter((p) => p.row.stockQty > 0);
+      const STOCK_CHUNK = 8;
+      for (let i = 0; i < toStock.length; i += STOCK_CHUNK) {
+        const chunk = toStock.slice(i, i + STOCK_CHUNK);
+        const batch = writeBatch(db);
+        let ops = 0;
+
+        chunk.forEach(({ id, row, sku }) => {
+          const qty = clampNum(Math.round(row.stockQty), 1, 10000000);
+          const invId = getInventoryDocId(options.shopId!, id);
+          const existingInv = existingInvById.get(invId);
+          const prevQty = existingInv?.quantity ?? 0;
+          const nextQty = existingInv ? prevQty + qty : qty;
+          const reorder = clampNum(
+            Math.round(row.reorderLevel ?? existingInv?.reorderLevel ?? 10),
+            0,
+            1000000,
+          );
+          const shelf = clamp(row.shelfLocation || existingInv?.shelfLocation || '', FIELD_LIMITS.shelfMax);
+
+          if (existingInv) {
+            batch.update(doc(db, 'inventory', invId), {
+              quantity: nextQty,
+              reorderLevel: reorder,
+              shelfLocation: shelf,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(doc(db, 'inventory', invId), {
+              ownerId: uid,
+              shopId: options.shopId,
+              productId: id,
+              quantity: nextQty,
+              reorderLevel: reorder,
+              shelfLocation: shelf,
+              updatedAt: serverTimestamp(),
+            });
+          }
+          ops += 1;
+
+          const cost = clampNum(row.costPrice, 0, 100000000);
+          batch.set(doc(db, 'stockMovements', createSafeId('movs')), {
+            ownerId: uid,
+            shopId: options.shopId,
+            productId: id,
+            type: 'stock_in',
+            quantityDelta: qty,
+            previousQty: prevQty,
+            newQty: nextQty,
+            unitPrice: cost,
+            totalAmount: qty * cost,
+            referenceNo: `XLS-${sku}`.slice(0, FIELD_LIMITS.refMax),
+            note: 'Imported from Excel file',
+            createdAt: serverTimestamp(),
+          });
+          ops += 1;
+          stocked += 1;
+        });
+
+        if (ops > 0) {
+          await batch.commit();
+        }
+      }
+    }
+
+    return {
+      created: prodCreates.length,
+      updated: prodUpdates.length,
+      skipped,
+      stocked,
+    };
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `planRequests/${reqId}`);
+    handleFirestoreError(error, OperationType.WRITE, 'products-excel-import');
   }
 }
 
@@ -1620,4 +2126,121 @@ export async function fetchMyStaffInvitations(email: string): Promise<StaffMembe
   }
 }
 
-export type { Shop, InventoryItem, Sale, Supplier };
+// ---- Customers / Parties ----
+export interface CustomerInput {
+  name: string;
+  company?: string;
+  phone?: string;
+  address?: string;
+  group?: string;
+  openingDue: number;
+  note?: string;
+}
+
+export async function saveCustomer(
+  uid: string,
+  input: CustomerInput,
+  existingId?: string,
+): Promise<string> {
+  const id = existingId || createSafeId('cust');
+  const baseData: Record<string, unknown> = {
+    name: clamp(input.name, FIELD_LIMITS.customerMax),
+    company: clamp(input.company, FIELD_LIMITS.businessNameMax),
+    phone: clamp(input.phone, FIELD_LIMITS.phoneMax),
+    address: clamp(input.address, FIELD_LIMITS.addressMax),
+    group: clamp(input.group, FIELD_LIMITS.groupMax),
+    openingDue: clampNum(input.openingDue, 0, 10000000000),
+    note: clamp(input.note, FIELD_LIMITS.noteMax),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'customers', id), baseData);
+    } else {
+      await setDoc(doc(db, 'customers', id), {
+        ...baseData,
+        ownerId: uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, `customers/${id}`);
+  }
+}
+
+export async function deleteCustomer(customerId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'customers', customerId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `customers/${customerId}`);
+  }
+}
+
+// ---- Cash Transactions (Receive / Deposit & Expense) ----
+export interface CashTransactionInput {
+  shopId?: string;
+  type: TransactionType;
+  category: string;
+  amount: number;
+  paymentMethod: AccountMethod;
+  customerId?: string;
+  customerName?: string;
+  saleId?: string;
+  invoiceNo?: string;
+  referenceNo?: string;
+  note?: string;
+  dateKey?: string;
+}
+
+export async function saveCashTransaction(
+  uid: string,
+  input: CashTransactionInput,
+  existingId?: string,
+): Promise<string> {
+  const id = existingId || createSafeId('ctx');
+  const dateKey =
+    input.dateKey && /^\d{4}-\d{2}-\d{2}$/.test(input.dateKey)
+      ? input.dateKey
+      : getTodayDateKey();
+  const payload: Record<string, unknown> = {
+    type: input.type,
+    category: clamp(input.category, FIELD_LIMITS.categoryMax) || (input.type === 'receive' ? 'Deposit' : 'General Expense'),
+    amount: clampNum(input.amount, 0.01, 10000000000),
+    paymentMethod: input.paymentMethod,
+    customerId: clamp(input.customerId, FIELD_LIMITS.idMax),
+    customerName: clamp(input.customerName, FIELD_LIMITS.customerMax),
+    saleId: clamp(input.saleId, FIELD_LIMITS.idMax),
+    invoiceNo: clamp(input.invoiceNo, FIELD_LIMITS.refMax),
+    referenceNo: clamp(input.referenceNo, FIELD_LIMITS.refMax),
+    note: clamp(input.note, FIELD_LIMITS.noteMax),
+    dateKey,
+  };
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'cashTransactions', id), payload);
+    } else {
+      await setDoc(doc(db, 'cashTransactions', id), {
+        ...payload,
+        ownerId: uid,
+        shopId: clamp(input.shopId, FIELD_LIMITS.idMax),
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, `cashTransactions/${id}`);
+  }
+}
+
+export async function deleteCashTransaction(txId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'cashTransactions', txId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `cashTransactions/${txId}`);
+  }
+}
+
+export type { Shop, InventoryItem, Sale, Supplier, Customer, CashTransaction };

@@ -8,6 +8,8 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type {
+  CashTransaction,
+  Customer,
   InventoryItem,
   Product,
   Sale,
@@ -32,6 +34,8 @@ export function useWorkspaceData(authReady: boolean, uid: string | null) {
   const [sales, setSales] = useState<Sale[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [cashTransactions, setCashTransactions] = useState<CashTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [streamError, setStreamError] = useState<string | null>(null);
 
@@ -45,6 +49,8 @@ export function useWorkspaceData(authReady: boolean, uid: string | null) {
       setSales([]);
       setSuppliers([]);
       setStaffMembers([]);
+      setCustomers([]);
+      setCashTransactions([]);
       setStreamError(null);
       setLoading(false);
       return;
@@ -53,7 +59,7 @@ export function useWorkspaceData(authReady: boolean, uid: string | null) {
     setLoading(true);
     setStreamError(null);
     let settled = 0;
-    const totalStreams = 8;
+    const totalStreams = 10;
     const markSettled = () => {
       settled += 1;
       if (settled >= totalStreams) setLoading(false);
@@ -169,6 +175,33 @@ export function useWorkspaceData(authReady: boolean, uid: string | null) {
       (err) => onStreamErr(err, 'staffMembers'),
     );
 
+    const unsubCustomers = onSnapshot(
+      query(collection(db, 'customers'), where('ownerId', '==', uid), limit(250)),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Customer, 'id'>) }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setCustomers(list);
+        markSettled();
+      },
+      (err) => onStreamErr(err, 'customers'),
+    );
+
+    const unsubCashTx = onSnapshot(
+      query(collection(db, 'cashTransactions'), where('ownerId', '==', uid), limit(300)),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<CashTransaction, 'id'>) }))
+          .sort((a, b) => {
+            const dCmp = (b.dateKey || '').localeCompare(a.dateKey || '');
+            return dCmp !== 0 ? dCmp : toMillis(b.createdAt) - toMillis(a.createdAt);
+          });
+        setCashTransactions(list);
+        markSettled();
+      },
+      (err) => onStreamErr(err, 'cashTransactions'),
+    );
+
     return () => {
       unsubShops();
       unsubProducts();
@@ -178,6 +211,8 @@ export function useWorkspaceData(authReady: boolean, uid: string | null) {
       unsubSales();
       unsubSuppliers();
       unsubStaff();
+      unsubCustomers();
+      unsubCashTx();
     };
   }, [authReady, uid]);
 
@@ -190,6 +225,8 @@ export function useWorkspaceData(authReady: boolean, uid: string | null) {
     sales,
     suppliers,
     staffMembers,
+    customers,
+    cashTransactions,
     loading,
     streamError,
   };

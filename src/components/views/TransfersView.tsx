@@ -212,7 +212,7 @@ export function TransfersView({
                         ? t.common.cancelled
                         : t.common.pending;
                   return (
-                    <tr key={trf.id} className="hover:bg-white/45/60 transition-colors">
+                    <tr key={trf.id} className="hover:bg-white/45 transition-colors">
                       <td className="py-3 px-6 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
                         {formatTimestamp(trf.createdAt, language)}
                       </td>

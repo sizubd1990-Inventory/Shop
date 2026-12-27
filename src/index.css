@@ -96,20 +96,6 @@
     inset 0 -1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.glass-admin-card {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.12) 0%,
-    rgba(255, 255, 255, 0.06) 100%
-  );
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 18px 40px -16px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
-
 .glass-table-head {
   background: rgba(235, 244, 248, 0.58);
   backdrop-filter: blur(12px);
@@ -310,7 +296,7 @@
 }
 
 @keyframes float3dRing {
-  0%, 100% {
+  0% {
     transform: perspective(1200px) rotateX(62deg) rotateY(-16deg) rotateZ(0deg);
   }
   50% {
@@ -375,5 +361,19 @@
     backdrop-filter: none !important;
     box-shadow: none !important;
     border-color: #E5E7EB !important;
+  }
+  body.printing-modal main {
+    display: none !important;
+  }
+  .print-area-pos {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    font-size: 11px !important;
+  }
+  .print-area-a4 {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
   }
 }

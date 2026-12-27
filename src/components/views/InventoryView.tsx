@@ -269,7 +269,7 @@ export function InventoryView({
                         ? 'text-[#B45309]'
                         : 'text-[#15803D]';
                   return (
-                    <tr key={key} className="hover:bg-white/45/60 transition-colors">
+                    <tr key={key} className="hover:bg-white/45 transition-colors">
                       <td className="py-3 px-6">
                         <p className="font-medium text-[#111827]">{product.name}</p>
                         <p className="text-xs font-mono text-[#6B7280]">{product.sku}</p>
@@ -403,7 +403,7 @@ export function InventoryView({
                 maxLength={40}
                 value={shelfLocation}
                 onChange={(e) => setShelfLocation(e.target.value)}
-                placeholder="e.g. Rack A-04"
+                placeholder="e.g. PT-01, PL-02, FN-05"
                 className="w-full px-3 py-2 text-sm font-mono glass-input rounded-xl"
               />
             </div>
@@ -416,7 +416,7 @@ export function InventoryView({
               maxLength={40}
               value={referenceNo}
               onChange={(e) => setReferenceNo(e.target.value)}
-              placeholder="e.g. PO-2026-019"
+              placeholder="e.g. PO-HW-2026-019"
               className="w-full px-3 py-2 text-sm glass-input rounded-xl"
             />
           </div>

@@ -24,11 +24,9 @@ interface ShopsViewProps {
   language?: LanguageCode;
   t: Translations;
   openCreateSignal: number;
-  shopLimit: number;
   hasHardwareShop?: boolean;
   loadingHardware?: boolean;
   onLoadHardwareShop?: () => Promise<void>;
-  onUpgrade: () => void;
   onEnterShop: (shopId: string) => void;
   onSelectShopForStock: (shopId: string) => void;
   onNotify: (type: 'success' | 'error', text: string) => void;
@@ -45,11 +43,9 @@ export function ShopsView({
   language = 'en',
   t,
   openCreateSignal,
-  shopLimit,
   hasHardwareShop,
   loadingHardware,
   onLoadHardwareShop,
-  onUpgrade,
   onEnterShop,
   onSelectShopForStock,
   onNotify,
@@ -99,17 +95,7 @@ export function ShopsView({
     });
   }, [shops, search, typeFilter]);
 
-  const atLimit = shopLimit < 999 && shops.length >= shopLimit;
-
   const openAdd = () => {
-    if (atLimit) {
-      onNotify(
-        'error',
-        `Plan limit reached (${shops.length}/${shopLimit} shops). Upgrade your plan to add more branches.`,
-      );
-      onUpgrade();
-      return;
-    }
     setEditing(null);
     setName('');
     setCode('');
@@ -187,8 +173,8 @@ export function ShopsView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold font-display text-[#111827]">{t.shops.title}</h1>
-          <p className="text-sm text-[#6B7280] mt-1 font-mono tabular-nums">
-            {shops.length} / {shopLimit >= 999 ? '∞' : shopLimit}
+          <p className="text-sm text-[#52637A] mt-1 font-mono tabular-nums">
+            {shops.length}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -214,7 +200,7 @@ export function ShopsView({
             className="glass-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            {atLimit ? 'Upgrade to add shop' : t.shops.addShop}
+            {t.shops.addShop}
           </button>
         </div>
       </div>
