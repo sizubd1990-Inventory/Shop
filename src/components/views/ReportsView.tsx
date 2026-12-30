@@ -301,7 +301,7 @@ export function ReportsView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold font-display text-[#111827] flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-[#0F5132]" />
+            <BarChart3 className="w-6 h-6 text-foreground" />
             {bn ? 'রিপোর্ট সেন্টার' : 'Reports Center'}
           </h1>
           <p className="text-sm text-[#6B7280] mt-1">
@@ -319,7 +319,7 @@ export function ReportsView({
                   onClick={() => setPeriod(p)}
                   className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                     period === p
-                      ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                      ? 'bg-background text-[#0F172A] shadow-sm'
                       : 'text-[#4B5563] hover:text-[#111827]'
                   }`}
                 >
@@ -368,7 +368,7 @@ export function ReportsView({
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                active ? `bg-white/90 shadow-sm ${tab.activeText}` : 'text-[#4B5563] hover:text-[#111827]'
+                active ? `bg-background shadow-sm ${tab.activeText}` : 'text-[#4B5563] hover:text-[#111827]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -381,26 +381,26 @@ export function ReportsView({
       {/* SALES REPORT */}
       {activeTab === 'sales' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-            <div className="p-4 border-b lg:border-b-0 border-white/55">
+          <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-lg overflow-hidden">
+            <div className="p-4 border-b lg:border-b-0 border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'মোট বিক্রয়' : 'Total sales'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
                 {formatMoney(salesStats.total, currency)}
               </p>
             </div>
-            <div className="p-4 border-b lg:border-b-0 border-l border-white/55">
+            <div className="p-4 border-b lg:border-b-0 border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'নগদ আদায়' : 'Collected'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#15803D]">
                 {formatMoney(salesStats.paid, currency)}
               </p>
             </div>
-            <div className="p-4 lg:border-l border-white/55">
+            <div className="p-4 lg:border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'বাকি' : 'Due'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#B45309]">
                 {formatMoney(salesStats.due, currency)}
               </p>
             </div>
-            <div className="p-4 border-l border-white/55">
+            <div className="p-4 border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'মোট ডিসকাউন্ট' : 'Discounts'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#6D28D9]">
                 {formatMoney(salesStats.discount, currency)}
@@ -408,8 +408,8 @@ export function ReportsView({
             </div>
           </div>
 
-          <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/55">
+          <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-border">
               <h2 className="text-sm font-semibold font-display text-[#111827]">
                 {bn ? 'ক্রেতা অনুযায়ী বিক্রয়' : 'Sales by customer'}
               </h2>
@@ -422,7 +422,7 @@ export function ReportsView({
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                    <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                       <th className="py-3 px-6">{bn ? 'ক্রেতা' : 'Customer'}</th>
                       <th className="py-3 px-4 text-right">{bn ? 'ইনভয়েস' : 'Invoices'}</th>
                       <th className="py-3 px-4 text-right">{bn ? 'পরিশোধিত' : 'Paid'}</th>
@@ -430,9 +430,9 @@ export function ReportsView({
                       <th className="py-3 px-6 text-right">{bn ? 'মোট বিল' : 'Total'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/45">
+                  <tbody className="divide-y divide-border">
                     {salesStats.customersRows.map((r) => (
-                      <tr key={r.name} className="hover:bg-white/45">
+                      <tr key={r.name} className="hover:bg-muted/60">
                         <td className="py-3 px-6 font-medium text-[#111827]">{r.name}</td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4B5563]">{r.count}</td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-[#15803D]">
@@ -457,20 +457,20 @@ export function ReportsView({
       {/* DUE REPORT */}
       {activeTab === 'due' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 glass-panel glass-enter rounded-2xl overflow-hidden">
-            <div className="p-4 border-b sm:border-b-0 border-white/55">
+          <div className="grid grid-cols-1 sm:grid-cols-3 glass-panel glass-enter rounded-lg overflow-hidden">
+            <div className="p-4 border-b sm:border-b-0 border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'পূর্বের বাকি (Opening)' : 'Customer opening due'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#B45309]">
                 {formatMoney(dueStats.totalOpening, currency)}
               </p>
             </div>
-            <div className="p-4 border-b sm:border-b-0 sm:border-l border-white/55">
+            <div className="p-4 border-b sm:border-b-0 sm:border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'ইনভয়েস বাকি' : 'Invoice due'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#EA580C]">
                 {formatMoney(dueStats.totalInvoiceDue, currency)}
               </p>
             </div>
-            <div className="p-4 sm:border-l border-white/55">
+            <div className="p-4 sm:border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'নিট পাওনা বাকি' : 'Total net receivable'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#B91C1C]">
                 {formatMoney(dueStats.totalNetDue, currency)}
@@ -478,8 +478,8 @@ export function ReportsView({
             </div>
           </div>
 
-          <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/55">
+          <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-border">
               <h2 className="text-sm font-semibold font-display text-[#111827]">
                 {bn ? 'কাস্টমার বাকি বিবরণী' : 'Customer receivable ledger'}
               </h2>
@@ -492,7 +492,7 @@ export function ReportsView({
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                    <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                       <th className="py-3 px-6">{bn ? 'কাস্টমার' : 'Customer'}</th>
                       <th className="py-3 px-4">{bn ? 'ফোন' : 'Phone'}</th>
                       <th className="py-3 px-4 text-right">{bn ? 'পূর্বের বাকি' : 'Opening'}</th>
@@ -501,7 +501,7 @@ export function ReportsView({
                       <th className="py-3 px-6 text-right">{bn ? 'নিট বাকি' : 'Net Due'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/45">
+                  <tbody className="divide-y divide-border">
                     {dueStats.rows.map((r) => (
                       <tr key={r.id} className="hover:bg-[#FFFBEB]/50">
                         <td className="py-3 px-6 font-medium text-[#111827]">{r.name}</td>
@@ -527,17 +527,17 @@ export function ReportsView({
           </div>
 
           {dueStats.dueInvoices.length > 0 && (
-            <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-white/55">
+            <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+              <div className="px-6 py-4 border-b border-border">
                 <h2 className="text-sm font-semibold font-display text-[#111827]">
                   {bn ? 'বাকি ইনভয়েসসমূহ' : 'Unpaid invoices'}
                 </h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <tbody className="divide-y divide-white/45">
+                  <tbody className="divide-y divide-border">
                     {dueStats.dueInvoices.map((s) => (
-                      <tr key={s.id} className="hover:bg-white/45">
+                      <tr key={s.id} className="hover:bg-muted/60">
                         <td className="py-2.5 px-6 font-mono text-xs font-medium text-[#B45309]">{s.invoiceNo}</td>
                         <td className="py-2.5 px-4 text-xs font-mono text-[#6B7280]">
                           {formatTimestamp(s.createdAt, language)}
@@ -563,7 +563,7 @@ export function ReportsView({
         const list = isRec ? receiveTx : expenseTx;
         return (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 glass-panel glass-enter rounded-2xl overflow-hidden">
+            <div className="grid grid-cols-2 glass-panel glass-enter rounded-lg overflow-hidden">
               <div className="p-5">
                 <p className="text-xs text-[#6B7280]">
                   {isRec ? (bn ? 'মোট জমা (Receive)' : 'Total Receive') : bn ? 'মোট খরচ (Expense)' : 'Total Expense'}
@@ -572,7 +572,7 @@ export function ReportsView({
                   {formatMoney(rep.total, currency)}
                 </p>
               </div>
-              <div className="p-5 border-l border-white/55">
+              <div className="p-5 border-l border-border">
                 <p className="text-xs text-[#6B7280]">{bn ? 'মোট এন্ট্রি' : 'Entries'}</p>
                 <p className="mt-1 text-2xl font-semibold font-mono tabular-nums text-[#0F172A]">
                   {formatNumber(rep.count)}
@@ -582,7 +582,7 @@ export function ReportsView({
 
             {rep.categories.length > 0 && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 glass-panel glass-enter rounded-2xl p-6">
+                <div className="lg:col-span-7 glass-panel glass-enter rounded-lg p-6">
                   <h2 className="text-sm font-semibold font-display text-[#111827] mb-4">
                     {bn ? 'ক্যাটাগরি অনুযায়ী হিসাব' : 'By category'}
                   </h2>
@@ -594,7 +594,7 @@ export function ReportsView({
                         <YAxis tick={{ fill: '#6B7280', fontSize: 11, fontFamily: 'IBM Plex Mono' }} axisLine={false} tickLine={false} width={64} />
                         <Tooltip
                           formatter={(val) => [formatMoney(Number(val), currency), isRec ? 'Receive' : 'Expense']}
-                          contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '12px', fontSize: '12px' }}
+                          contentStyle={{ backgroundColor: '#ffffff', borderRadius: '8px', fontSize: '12px' }}
                         />
                         <Bar dataKey="value" radius={[5, 5, 0, 0]} maxBarSize={48}>
                           {rep.categories.map((c) => (
@@ -606,7 +606,7 @@ export function ReportsView({
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 glass-panel glass-enter rounded-2xl p-6">
+                <div className="lg:col-span-5 glass-panel glass-enter rounded-lg p-6">
                   <h2 className="text-sm font-semibold font-display text-[#111827] mb-4">
                     {bn ? 'পেমেন্ট মাধ্যম' : 'By payment method'}
                   </h2>
@@ -637,8 +637,8 @@ export function ReportsView({
               </div>
             )}
 
-            <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-white/55">
+            <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+              <div className="px-6 py-4 border-b border-border">
                 <h2 className="text-sm font-semibold font-display text-[#111827]">
                   {isRec ? (bn ? 'জমা তালিকা' : 'Receive transactions') : bn ? 'খরচ তালিকা' : 'Expense transactions'}
                 </h2>
@@ -651,7 +651,7 @@ export function ReportsView({
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                      <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                         <th className="py-3 px-6">{bn ? 'তারিখ' : 'Date'}</th>
                         <th className="py-3 px-4">{bn ? 'ক্যাটাগরি' : 'Category'}</th>
                         <th className="py-3 px-4">{bn ? 'মাধ্যম' : 'Method'}</th>
@@ -659,9 +659,9 @@ export function ReportsView({
                         <th className="py-3 px-6 text-right">{bn ? 'টাকা' : 'Amount'}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/45">
+                    <tbody className="divide-y divide-border">
                       {list.map((tx) => (
-                        <tr key={tx.id} className="hover:bg-white/45">
+                        <tr key={tx.id} className="hover:bg-muted/60">
                           <td className="py-3 px-6 font-mono text-xs text-[#6B7280] whitespace-nowrap">{tx.dateKey}</td>
                           <td className="py-3 px-4 font-medium text-[#111827]">{tx.category}</td>
                           <td className={`py-3 px-4 text-xs font-medium ${PAYMENT_COLORS[tx.paymentMethod].textClass}`}>
@@ -687,26 +687,26 @@ export function ReportsView({
       {/* STOCK REPORT */}
       {activeTab === 'stock' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-            <div className="p-4 border-b lg:border-b-0 border-white/55">
+          <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-lg overflow-hidden">
+            <div className="p-4 border-b lg:border-b-0 border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'মোট ইউনিট' : 'Total units'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
                 {formatNumber(stockReport.totalUnits)}
               </p>
             </div>
-            <div className="p-4 border-b lg:border-b-0 border-l border-white/55">
+            <div className="p-4 border-b lg:border-b-0 border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'ক্রয় মূল্য (Buy Value)' : 'Buy Value'}</p>
-              <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F5132]">
+              <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-foreground">
                 {formatMoney(stockReport.totalBuy, currency)}
               </p>
             </div>
-            <div className="p-4 lg:border-l border-white/55">
+            <div className="p-4 lg:border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'বিক্রয় মূল্য (Sell Value)' : 'Sell Value'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
                 {formatMoney(stockReport.totalSell, currency)}
               </p>
             </div>
-            <div className="p-4 border-l border-white/55">
+            <div className="p-4 border-l border-border">
               <p className="text-xs text-[#6B7280]">{bn ? 'সম্ভাব্য লাভ' : 'Est. Profit'}</p>
               <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#15803D]">
                 {formatMoney(stockReport.totalProfit, currency)}
@@ -714,8 +714,8 @@ export function ReportsView({
             </div>
           </div>
 
-          <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/55">
+          <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-border">
               <h2 className="text-sm font-semibold font-display text-[#111827]">
                 {bn ? 'পণ্য অনুযায়ী স্টক ও ভ্যালুয়েশন' : 'Product stock valuation'}
               </h2>
@@ -728,7 +728,7 @@ export function ReportsView({
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                    <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                       <th className="py-3 px-6">SKU</th>
                       <th className="py-3 px-4">{bn ? 'পণ্য' : 'Product'}</th>
                       <th className="py-3 px-4 text-right">{bn ? 'মজুদ' : 'Qty'}</th>
@@ -737,9 +737,9 @@ export function ReportsView({
                       <th className="py-3 px-6 text-right">{bn ? 'সম্ভাব্য লাভ' : 'Profit'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/45">
+                  <tbody className="divide-y divide-border">
                     {stockReport.rows.map((r) => (
-                      <tr key={r.product.id} className="hover:bg-white/45">
+                      <tr key={r.product.id} className="hover:bg-muted/60">
                         <td className="py-3 px-6 font-mono text-xs text-[#6B7280] whitespace-nowrap">
                           {r.product.sku}
                         </td>
@@ -750,7 +750,7 @@ export function ReportsView({
                         <td className={`py-3 px-4 text-right font-mono tabular-nums font-semibold ${r.low ? 'text-[#B91C1C]' : 'text-[#0F766E]'}`}>
                           {formatNumber(r.qty)} {r.product.unit}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[#0F5132]">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-foreground">
                           {formatMoney(r.buyValue, currency)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-[#1D4ED8]">

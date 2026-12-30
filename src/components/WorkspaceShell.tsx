@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Banknote,
   BarChart3,
+  Box,
   Building2,
   CalendarDays,
   ChevronDown,
@@ -36,7 +37,9 @@ import {
   updateUserProfile,
 } from '../services/inventoryService';
 import type { AppView, LanguageCode } from '../types/inventory';
+import { Alert, AlertDescription, Button, Skeleton } from './ui';
 import { GlassBackdrop } from './GlassBackdrop';
+import { LandingPage, type ShowroomProductItem } from './LandingPage';
 import { Toast, type ToastMessage } from './Toast';
 import { AccountsView, type AccountsTab } from './views/AccountsView';
 import { CustomerPaymentsView } from './views/CustomerPaymentsView';
@@ -87,6 +90,7 @@ export function WorkspaceShell() {
   const [accountsTab, setAccountsTab] = useState<AccountsTab>('summary');
   const [purchaseOpen, setPurchaseOpen] = useState(true);
   const [salesMenuOpen, setSalesMenuOpen] = useState(true);
+  const [showroomOpen, setShowroomOpen] = useState(false);
 
   const language: LanguageCode = profile?.language || 'en';
   const currency = profile?.currency || 'BDT';
@@ -271,47 +275,79 @@ export function WorkspaceShell() {
     .toUpperCase()
     .slice(0, 2);
 
-  return (
-    <div className="min-h-screen relative text-[#0F172A] flex">
-      <GlassBackdrop variant="light" />
+  const showroomProducts = useMemo<ShowroomProductItem[]>(() => {
+    const qtyMap = new Map<string, number>();
+    for (const inv of inventory) {
+      qtyMap.set(inv.productId, (qtyMap.get(inv.productId) || 0) + (inv.quantity || 0));
+    }
+    return products.map((p) => ({
+      id: `user-${p.id}`,
+      name: p.name,
+      sku: p.sku,
+      category: p.category,
+      unit: p.unit,
+      costPrice: p.costPrice,
+      sellingPrice: p.sellingPrice,
+      supplierName: p.supplierName,
+      notes: p.notes,
+      stockQty: qtyMap.get(p.id) || 0,
+      isUserProduct: true,
+    }));
+  }, [products, inventory]);
 
+  if (showroomOpen) {
+    return (
+      <LandingPage
+        onSignIn={async () => setShowroomOpen(false)}
+        authError={null}
+        liveProducts={showroomProducts}
+        onBackToDashboard={() => setShowroomOpen(false)}
+        initialLanguage={language}
+        currency={currency}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen relative text-foreground flex">
+      <GlassBackdrop />
       {/* Mobile Sidebar Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#0B1726]/35 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Frosted Floating Sidebar */}
+      {/* Clean shadcn/ui Frosted Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 glass-panel-strong flex flex-col transition-transform duration-200 lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] lg:ml-3 lg:my-3 lg:rounded-2xl lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/65 backdrop-blur-xl border-r border-white/75 flex flex-col transition-transform duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 border-b border-white/60 flex items-center justify-between gap-2 shrink-0">
-          <span className="text-lg font-bold font-display tracking-tight text-[#0F172A] whitespace-nowrap shrink-0">
+        <div className="h-14 px-4 border-b border-border flex items-center justify-between gap-2 shrink-0">
+          <span className="text-base font-bold font-display tracking-tight text-foreground whitespace-nowrap shrink-0">
             {t.brand}
           </span>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
-            className="p-1.5 text-[#52637A] hover:text-[#0F172A] lg:hidden"
+            className="p-1.5 text-muted-foreground hover:text-foreground rounded-md hover:bg-accent lg:hidden"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
           {/* 1. Overview */}
           <button
             type="button"
             onClick={() => handleSelectView('overview')}
-            className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
               view === 'overview'
-                ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75 shadow-[0_6px_16px_-10px_rgba(15,81,50,0.45),inset_0_1px_0_rgba(255,255,255,0.85)]'
-                : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
             }`}
           >
             <LayoutDashboard className="w-4 h-4 shrink-0" />
@@ -323,13 +359,13 @@ export function WorkspaceShell() {
             <button
               type="button"
               onClick={() => setPurchaseOpen((prev) => !prev)}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                 purchaseViews.includes(view)
-                  ? 'bg-[#0F5132]/10 text-[#0F5132] border border-white/65'
-                  : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
               }`}
             >
-              <span className="flex items-center gap-3 min-w-0">
+              <span className="flex items-center gap-2.5 min-w-0">
                 <ShoppingBag className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t.nav.purchase}</span>
               </span>
@@ -338,7 +374,7 @@ export function WorkspaceShell() {
               />
             </button>
             {purchaseOpen && (
-              <div className="ml-4 pl-3 border-l border-white/60 space-y-0.5 py-0.5">
+              <div className="ml-4 pl-3 border-l border-border space-y-0.5 py-0.5">
                 {([
                   ['suppliers', t.nav.suppliers, Truck],
                   ['products', t.nav.products, Package],
@@ -352,10 +388,10 @@ export function WorkspaceShell() {
                       key={id}
                       type="button"
                       onClick={() => handleSelectView(id)}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                         active
-                          ? 'bg-[#0F5132]/14 text-[#0F5132] shadow-sm'
-                          : 'text-[#475569] hover:bg-white/55 hover:text-[#0F172A]'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -372,13 +408,13 @@ export function WorkspaceShell() {
             <button
               type="button"
               onClick={() => setSalesMenuOpen((prev) => !prev)}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                 salesGroupViews.includes(view)
-                  ? 'bg-[#0F5132]/10 text-[#0F5132] border border-white/65'
-                  : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
               }`}
             >
-              <span className="flex items-center gap-3 min-w-0">
+              <span className="flex items-center gap-2.5 min-w-0">
                 <ReceiptText className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t.nav.sales}</span>
               </span>
@@ -387,7 +423,7 @@ export function WorkspaceShell() {
               />
             </button>
             {salesMenuOpen && (
-              <div className="ml-4 pl-3 border-l border-white/60 space-y-0.5 py-0.5">
+              <div className="ml-4 pl-3 border-l border-border space-y-0.5 py-0.5">
                 {([
                   ['sales', t.nav.salesShort, ReceiptText],
                   ['customers', t.nav.customers, ContactRound],
@@ -401,10 +437,10 @@ export function WorkspaceShell() {
                       key={id}
                       type="button"
                       onClick={() => handleSelectView(id)}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                         active
-                          ? 'bg-[#0F5132]/14 text-[#0F5132] shadow-sm'
-                          : 'text-[#475569] hover:bg-white/55 hover:text-[#0F172A]'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -431,10 +467,10 @@ export function WorkspaceShell() {
                 key={id}
                 type="button"
                 onClick={() => handleSelectView(id)}
-                className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+                className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75 shadow-[0_6px_16px_-10px_rgba(15,81,50,0.45),inset_0_1px_0_rgba(255,255,255,0.85)]'
-                    : 'text-[#334155] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -444,9 +480,9 @@ export function WorkspaceShell() {
           })}
 
           {/* Secondary tools */}
-          <div className="pt-3 mt-3 border-t border-white/55 space-y-1">
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-              {language === 'bn' ? 'অন্যান্য' : 'More Tools'}
+          <div className="pt-3 mt-3 border-t border-border space-y-1">
+            <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+              {language === 'bn' ? 'অন্যান্য' : 'More tools'}
             </p>
             {secondaryItems.map((item) => {
               const Icon = item.icon;
@@ -456,10 +492,10 @@ export function WorkspaceShell() {
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectView(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-1.5 text-xs font-medium rounded-xl transition-all duration-150 whitespace-nowrap ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75'
-                      : 'text-[#475569] border border-transparent hover:bg-white/55 hover:text-[#0F172A]'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -470,14 +506,16 @@ export function WorkspaceShell() {
           </div>
         </nav>
 
-        <div className="p-4 border-t border-white/60 space-y-3 shrink-0">
+        <div className="p-3 border-t border-border space-y-3 shrink-0">
           {/* Language Switch */}
-          <div className="grid grid-cols-2 p-1 glass-panel-subtle rounded-xl">
+          <div className="grid grid-cols-2 p-1 bg-muted rounded-md">
             <button
               type="button"
               onClick={() => handleToggleLanguage('en')}
-              className={`py-1 text-xs font-medium rounded-lg transition-all ${
-                language === 'en' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#52637A] hover:text-[#0F172A]'
+              className={`py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+                language === 'en'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               English
@@ -485,96 +523,105 @@ export function WorkspaceShell() {
             <button
               type="button"
               onClick={() => handleToggleLanguage('bn')}
-              className={`py-1 text-xs font-medium rounded-lg transition-all ${
-                language === 'bn' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#52637A] hover:text-[#0F172A]'
+              className={`py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+                language === 'bn'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               বাংলা
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2.5 min-w-0">
               {user?.photoURL ? (
                 <img
                   src={user.photoURL}
                   alt={profile?.displayName || 'User'}
                   referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-full object-cover border border-[#E5E7EB] shrink-0"
+                  className="w-8 h-8 rounded-full object-cover border border-border shrink-0"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-[#ECF5F0] text-[#0F5132] text-xs font-semibold flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-secondary text-foreground text-xs font-semibold flex items-center justify-center shrink-0">
                   {initials}
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-xs font-medium text-[#111827] truncate">
+                <p className="text-xs font-medium text-foreground truncate">
                   {profile?.displayName || user?.displayName || 'Owner'}
                 </p>
-                <p className="text-[11px] text-[#6B7280] truncate">
+                <p className="text-[11px] text-muted-foreground truncate">
                   {profile?.businessName || 'Master workspace'}
                 </p>
               </div>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => void logOut()}
               aria-label={t.common.signOut}
               title={t.common.signOut}
-              className="p-1.5 text-[#52637A] hover:text-[#0F172A] hover:bg-white/60 rounded-lg shrink-0 transition-colors"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
             >
               <LogOut className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col glass-3d-stage">
-        {/* Contextual Frosted Header */}
-        <header className="sticky top-0 lg:top-3 z-30 mx-3 sm:mx-4 lg:mx-6 mt-3 h-14 sm:h-16 glass-panel-strong rounded-2xl px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Clean shadcn/ui Frosted Header */}
+        <header className="sticky top-0 z-30 h-14 bg-white/65 backdrop-blur-xl border-b border-white/75 px-4 lg:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="p-2 -ml-2 text-[#334155] hover:text-[#0F172A] lg:hidden shrink-0"
+              className="p-2 -ml-2 text-muted-foreground hover:text-foreground rounded-md hover:bg-accent lg:hidden shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-[#52637A] hidden sm:inline truncate">
+              <span className="text-muted-foreground hidden sm:inline truncate">
                 {profile?.businessName || t.brand}
               </span>
-              <span className="text-[#94A3B8] hidden sm:inline" aria-hidden="true">
+              <span className="text-muted-foreground/60 hidden sm:inline" aria-hidden="true">
                 /
               </span>
-              <span className="font-semibold text-[#0F172A] truncate">{currentNavLabel}</span>
+              <span className="font-semibold text-foreground truncate">{currentNavLabel}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
               type="button"
-              onClick={() => handleSelectView('suppliers')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
-                view === 'suppliers'
-                  ? 'bg-[#0F5132]/14 text-[#0F5132] border border-white/75 shadow-[0_6px_16px_-10px_rgba(15,81,50,0.45)]'
-                  : 'glass-btn-secondary text-[#0F172A]'
-              }`}
+              variant="outline"
+              size="sm"
+              onClick={() => setShowroomOpen(true)}
+              title={language === 'bn' ? 'সব পণ্যের 360° / 5D হোমপেজ' : 'All products 360° / 5D homepage'}
             >
-              <Truck className="w-4 h-4 text-[#0F5132] shrink-0" />
+              <Box className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {language === 'bn' ? '360° হোম' : '360° Home'}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant={view === 'suppliers' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => handleSelectView('suppliers')}
+            >
+              <Truck className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t.nav.suppliers}</span>
-            </button>
+            </Button>
             <select
               aria-label="Filter active shop"
               value={selectedShopId}
               onChange={(e) => handleShopChange(e.target.value)}
-              className={`px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl max-w-[160px] sm:max-w-[240px] glass-input ${
-                selectedShopId !== 'all'
-                  ? 'text-[#0F5132] ring-1 ring-[#0F5132]/30'
-                  : 'text-[#0F172A]'
-              }`}
+              className="h-8 px-2.5 text-xs sm:text-sm font-medium rounded-md border border-input bg-background text-foreground max-w-[160px] sm:max-w-[220px] focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="all">{t.common.allShops}</option>
               {shops.map((s) => (
@@ -589,22 +636,19 @@ export function WorkspaceShell() {
         {/* Viewport Content */}
         <main className="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 max-w-[1440px] w-full mx-auto">
           {streamError && (
-            <div
-              role="alert"
-              className="mb-6 px-4 py-3 bg-[#FEF2F2]/80 backdrop-blur-md border border-[#FECACA] rounded-xl text-sm text-[#991B1B]"
-            >
-              {streamError}
-            </div>
+            <Alert variant="destructive" className="mb-6">
+              <AlertDescription>{streamError}</AlertDescription>
+            </Alert>
           )}
           {loading ? (
-            <div className="space-y-6 animate-pulse">
-              <div className="h-8 w-48 glass-panel-subtle rounded-xl" />
+            <div className="space-y-6">
+              <Skeleton className="h-8 w-48" />
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="h-24 glass-panel rounded-2xl" />
+                  <Skeleton key={i} className="h-24 rounded-lg" />
                 ))}
               </div>
-              <div className="h-72 glass-panel rounded-2xl" />
+              <Skeleton className="h-72 rounded-lg" />
             </div>
           ) : (
             <>

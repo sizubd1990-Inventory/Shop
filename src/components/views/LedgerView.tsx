@@ -96,26 +96,26 @@ export function LedgerView({
       </div>
 
       {filtered.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="p-4 border-b lg:border-b-0 border-[#E5E7EB]">
             <p className="text-xs text-[#6B7280]">{language === 'bn' ? 'স্টক ইন' : 'Stock in'}</p>
             <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#15803D]">
               +{formatNumber(summary.stockInUnits)}
             </p>
           </div>
-          <div className="p-4 border-b lg:border-b-0 border-l border-white/55">
+          <div className="p-4 border-b lg:border-b-0 border-l border-border">
             <p className="text-xs text-[#6B7280]">{language === 'bn' ? 'বিক্রয় ইউনিট' : 'Units sold'}</p>
             <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
               -{formatNumber(summary.soldUnits)}
             </p>
           </div>
-          <div className="p-4 lg:border-l border-white/55">
+          <div className="p-4 lg:border-l border-border">
             <p className="text-xs text-[#6B7280]">{language === 'bn' ? 'ট্রান্সফার মুভমেন্ট' : 'Transfer units'}</p>
             <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
               {formatNumber(summary.transferUnits)}
             </p>
           </div>
-          <div className="p-4 border-l border-white/55">
+          <div className="p-4 border-l border-border">
             <p className="text-xs text-[#6B7280]">{language === 'bn' ? 'রিটার্ন / অ্যাডজাস্ট' : 'Return / adj'}</p>
             <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#6D28D9]">
               {formatMoney(summary.adjReturnValue, currency)}
@@ -142,7 +142,7 @@ export function LedgerView({
             onClick={() => setTypeFilter(val)}
             className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
               typeFilter === val
-                ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                ? 'bg-background text-[#0F172A] shadow-sm'
                 : 'text-[#4B5563] hover:text-[#111827]'
             }`}
           >
@@ -152,17 +152,17 @@ export function LedgerView({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <History className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">{t.ledger.emptyTitle}</p>
           <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.ledger.emptyDesc}</p>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{t.sales.date}</th>
                   <th className="py-3 px-4">{t.inventory.shop}</th>
                   <th className="py-3 px-4">{t.inventory.product}</th>
@@ -173,11 +173,11 @@ export function LedgerView({
                   <th className="py-3 px-6 text-right">{t.common.total}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {filtered.map((m) => {
                   const pos = m.quantityDelta >= 0;
                   return (
-                    <tr key={m.id} className="hover:bg-white/45 transition-colors">
+                    <tr key={m.id} className="hover:bg-muted/60 transition-colors">
                       <td className="py-3 px-6 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
                         {formatTimestamp(m.createdAt, language)}
                       </td>

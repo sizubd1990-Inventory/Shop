@@ -472,10 +472,10 @@ export function SupplierPaymentsView({
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#64748B]">{bn ? 'মোট সাপ্লায়ার' : 'Suppliers'}</p>
-            <Building2 className="w-4 h-4 text-[#0F5132]" />
+            <Building2 className="w-4 h-4 text-foreground" />
           </div>
           <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F172A] mt-2">
             {formatNumber(totals.suppliersCount)}
@@ -485,7 +485,7 @@ export function SupplierPaymentsView({
           </p>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#1D4ED8]">{bn ? 'মোট পণ্য ক্রয়' : 'Total Purchased'}</p>
             <ShoppingBag className="w-4 h-4 text-[#1D4ED8]" />
@@ -495,7 +495,7 @@ export function SupplierPaymentsView({
           </p>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#15803D]">{bn ? 'মোট পরিশোধ' : 'Total Paid'}</p>
             <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
@@ -505,7 +505,7 @@ export function SupplierPaymentsView({
           </p>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#B91C1C]">{bn ? 'মোট বাকি (Due)' : 'Total Due'}</p>
             <AlertCircle className="w-4 h-4 text-[#B91C1C]" />
@@ -517,7 +517,7 @@ export function SupplierPaymentsView({
       </div>
 
       {/* Filters */}
-      <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="glass-panel rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -545,7 +545,7 @@ export function SupplierPaymentsView({
               onClick={() => setStatusFilter(id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
                 statusFilter === id
-                  ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                  ? 'bg-background text-[#0F172A] shadow-sm'
                   : 'text-[#4B5563] hover:text-[#0F172A]'
               }`}
             >
@@ -557,7 +557,7 @@ export function SupplierPaymentsView({
 
       {/* Report Table */}
       {filtered.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <Banknote className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'কোনো সাপ্লায়ার হিসাব পাওয়া যায়নি' : 'No supplier report records found'}
@@ -577,11 +577,11 @@ export function SupplierPaymentsView({
           </button>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{bn ? 'সাপ্লায়ার কোম্পানি' : 'Supplier'}</th>
                   <th className="py-3 px-3 text-center">{bn ? 'পণ্য' : 'SKUs'}</th>
                   <th className="py-3 px-4 text-right">{bn ? 'মোট ক্রয়' : 'Purchased'}</th>
@@ -591,9 +591,9 @@ export function SupplierPaymentsView({
                   <th className="py-3 px-6 text-right print:hidden">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {filtered.map((r) => (
-                  <tr key={r.key} className="hover:bg-white/45 transition-colors">
+                  <tr key={r.key} className="hover:bg-muted/60 transition-colors">
                     <td className="py-3 px-6">
                       <p className="font-semibold text-[#0F172A]">{r.name}</p>
                       <p className="text-xs text-[#64748B]">
@@ -660,7 +660,7 @@ export function SupplierPaymentsView({
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t border-white/65 glass-table-head font-semibold text-xs text-[#0F172A]">
+                <tr className="border-t border-border glass-table-head font-semibold text-xs text-[#0F172A]">
                   <td className="py-3 px-6">{bn ? 'মোট' : 'Total'}</td>
                   <td className="py-3 px-3 text-center font-mono">
                     {formatNumber(filtered.reduce((s, r) => s + r.productsCount, 0))}
@@ -733,7 +733,7 @@ export function SupplierPaymentsView({
                   type="button"
                   onClick={() => setDetailTab('purchases')}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
-                    detailTab === 'purchases' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
+                    detailTab === 'purchases' ? 'bg-background text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
                   }`}
                 >
                   {bn ? 'ক্রয়কৃত পণ্য' : 'Purchases'} ({activeRow.purchaseLines.length})
@@ -742,7 +742,7 @@ export function SupplierPaymentsView({
                   type="button"
                   onClick={() => setDetailTab('payments')}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
-                    detailTab === 'payments' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
+                    detailTab === 'payments' ? 'bg-background text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
                   }`}
                 >
                   {bn ? 'পেমেন্ট তালিকা' : 'Payments'} ({activeRow.payments.length})
@@ -770,10 +770,10 @@ export function SupplierPaymentsView({
                       : 'No purchase stock-in entries found.'}
                 </p>
               ) : (
-                <div className="overflow-x-auto border border-white/55 rounded-xl">
+                <div className="overflow-x-auto border border-border rounded-xl">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-white/55 glass-table-head text-left font-medium text-[#6B7280]">
+                      <tr className="border-b border-border glass-table-head text-left font-medium text-[#6B7280]">
                         <th className="py-2.5 px-3">{bn ? 'তারিখ' : 'Date'}</th>
                         <th className="py-2.5 px-3">{bn ? 'পণ্য' : 'Product'}</th>
                         <th className="py-2.5 px-3">{bn ? 'দোকান' : 'Shop'}</th>
@@ -782,7 +782,7 @@ export function SupplierPaymentsView({
                         <th className="py-2.5 px-3 text-right">{bn ? 'মোট' : 'Total'}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/45">
+                    <tbody className="divide-y divide-border">
                       {activeRow.purchaseLines.map((line) => (
                         <tr key={line.id}>
                           <td className="py-2.5 px-3 text-[#4B5563] whitespace-nowrap">{line.dateLabel}</td>
@@ -813,10 +813,10 @@ export function SupplierPaymentsView({
                 {bn ? 'এখনো কোনো পেমেন্ট দেওয়া হয়নি।' : 'No payments recorded for this supplier yet.'}
               </p>
             ) : (
-              <div className="overflow-x-auto border border-white/55 rounded-xl">
+              <div className="overflow-x-auto border border-border rounded-xl">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-white/55 glass-table-head text-left font-medium text-[#6B7280]">
+                    <tr className="border-b border-border glass-table-head text-left font-medium text-[#6B7280]">
                       <th className="py-2.5 px-3">{bn ? 'তারিখ' : 'Date'}</th>
                       <th className="py-2.5 px-3">{bn ? 'মাধ্যম' : 'Method'}</th>
                       <th className="py-2.5 px-3">{bn ? 'ভাউচার / নোট' : 'Reference / Note'}</th>
@@ -824,7 +824,7 @@ export function SupplierPaymentsView({
                       <th className="py-2.5 px-3 text-right">{bn ? 'অ্যাকশন' : 'Action'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/45">
+                  <tbody className="divide-y divide-border">
                     {activeRow.payments.map((tx) => {
                       const meta = PAYMENT_COLORS[tx.paymentMethod];
                       return (

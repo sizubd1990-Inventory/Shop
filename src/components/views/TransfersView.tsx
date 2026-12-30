@@ -156,7 +156,7 @@ export function TransfersView({
       </div>
 
       {!canTransfer ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <ArrowLeftRight className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             Add at least 2 shops and 1 product
@@ -166,7 +166,7 @@ export function TransfersView({
           </p>
         </div>
       ) : transfers.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <ArrowLeftRight className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">{t.transfers.emptyTitle}</p>
           <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.transfers.emptyDesc}</p>
@@ -180,11 +180,11 @@ export function TransfersView({
           </button>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{t.sales.date}</th>
                   <th className="py-3 px-4">{t.transfers.product}</th>
                   <th className="py-3 px-4">{t.transfers.fromShop}</th>
@@ -194,7 +194,7 @@ export function TransfersView({
                   <th className="py-3 px-6 text-right">{t.common.actions}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {transfers.map((trf) => {
                   const from = shopMap.get(trf.fromShopId);
                   const to = shopMap.get(trf.toShopId);
@@ -212,7 +212,7 @@ export function TransfersView({
                         ? t.common.cancelled
                         : t.common.pending;
                   return (
-                    <tr key={trf.id} className="hover:bg-white/45 transition-colors">
+                    <tr key={trf.id} className="hover:bg-muted/60 transition-colors">
                       <td className="py-3 px-6 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
                         {formatTimestamp(trf.createdAt, language)}
                       </td>
@@ -242,7 +242,7 @@ export function TransfersView({
                               type="button"
                               disabled={actionId === trf.id}
                               onClick={() => handleComplete(trf)}
-                              className="text-xs font-medium text-[#0F5132] hover:underline disabled:opacity-50 whitespace-nowrap shrink-0"
+                              className="text-xs font-medium text-foreground hover:underline disabled:opacity-50 whitespace-nowrap shrink-0"
                             >
                               {t.transfers.markComplete}
                             </button>

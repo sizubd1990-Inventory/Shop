@@ -225,7 +225,7 @@ export function ShopsView({
               onClick={() => setTypeFilter(item)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 typeFilter === item
-                  ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                  ? 'bg-background text-[#0F172A] shadow-sm'
                   : 'text-[#52637A] hover:text-[#0F172A]'
               }`}
             >
@@ -236,7 +236,7 @@ export function ShopsView({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <Store className="w-8 h-8 text-[#64748B] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#0F172A]">{t.shops.emptyTitle}</p>
           <p className="text-sm text-[#52637A] mt-1 max-w-md mx-auto">{t.shops.emptyDesc}</p>
@@ -254,7 +254,7 @@ export function ShopsView({
           {filtered.map((shop, idx) => {
             const stats = shopStats.get(shop.id) || { units: 0, value: 0, skus: 0 };
             return (
-              <GlassTiltCard key={shop.id} maxTilt={3.5} className="glass-panel glass-enter rounded-2xl overflow-hidden flex flex-col">
+              <GlassTiltCard key={shop.id} maxTilt={3.5} className="glass-panel glass-enter rounded-lg overflow-hidden flex flex-col">
                 <div
                   role="button"
                   tabIndex={0}
@@ -265,10 +265,10 @@ export function ShopsView({
                       onEnterShop(shop.id);
                     }
                   }}
-                  className="flex-1 flex flex-col cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0F5132]/25 rounded-2xl"
+                  className="flex-1 flex flex-col cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0F5132]/25 rounded-lg"
                 >
                   {idx === 0 && !imgFailed && (
-                    <div className="h-32 w-full bg-white/30 overflow-hidden border-b border-white/55">
+                    <div className="h-32 w-full bg-muted/60 overflow-hidden border-b border-border">
                       <img
                         src={SHOP_THUMB}
                         alt={shop.name}
@@ -300,7 +300,7 @@ export function ShopsView({
                     </p>
                   )}
 
-                  <div className="mt-5 pt-4 border-t border-white/55 grid grid-cols-3 gap-2 text-left">
+                  <div className="mt-5 pt-4 border-t border-border grid grid-cols-3 gap-2 text-left">
                     <div>
                       <p className="text-[11px] text-[#6B7280]">SKUs</p>
                       <p className="text-sm font-semibold font-mono tabular-nums text-[#111827]">
@@ -321,7 +321,7 @@ export function ShopsView({
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-white/55 flex items-center justify-between gap-2">
+                  <div className="mt-4 pt-3 border-t border-border flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
@@ -329,7 +329,7 @@ export function ShopsView({
                           e.stopPropagation();
                           onEnterShop(shop.id);
                         }}
-                        className="text-xs font-semibold text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+                        className="text-xs font-semibold text-foreground hover:underline whitespace-nowrap shrink-0"
                       >
                         Open shop
                       </button>

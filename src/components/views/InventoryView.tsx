@@ -164,7 +164,7 @@ export function InventoryView({
 
   if (shops.length === 0 || products.length === 0) {
     return (
-      <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+      <div className="glass-panel glass-enter rounded-lg p-10 text-center">
         <SlidersHorizontal className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
         <p className="text-base font-semibold font-display text-[#111827]">{t.inventory.emptyTitle}</p>
         <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.inventory.emptyDesc}</p>
@@ -223,7 +223,7 @@ export function InventoryView({
               onClick={() => setStockFilter(key)}
               className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
                 stockFilter === key
-                  ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                  ? 'bg-background text-[#0F172A] shadow-sm'
                   : 'text-[#4B5563] hover:text-[#111827]'
               }`}
             >
@@ -233,11 +233,11 @@ export function InventoryView({
         </div>
       </div>
 
-      <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+      <div className="glass-panel glass-enter rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+              <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                 <th className="py-3 px-6">{t.inventory.product}</th>
                 <th className="py-3 px-4">{t.inventory.shop}</th>
                 <th className="py-3 px-4">{t.inventory.shelf}</th>
@@ -247,7 +247,7 @@ export function InventoryView({
                 <th className="py-3 px-6 text-right">{t.common.actions}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/45">
+            <tbody className="divide-y divide-border">
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-sm text-[#6B7280]">
@@ -269,7 +269,7 @@ export function InventoryView({
                         ? 'text-[#B45309]'
                         : 'text-[#15803D]';
                   return (
-                    <tr key={key} className="hover:bg-white/45 transition-colors">
+                    <tr key={key} className="hover:bg-muted/60 transition-colors">
                       <td className="py-3 px-6">
                         <p className="font-medium text-[#111827]">{product.name}</p>
                         <p className="text-xs font-mono text-[#6B7280]">{product.sku}</p>
@@ -295,7 +295,7 @@ export function InventoryView({
                         <button
                           type="button"
                           onClick={() => openAdjust(shop.id, product.id)}
-                          className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+                          className="text-xs font-medium text-foreground hover:underline whitespace-nowrap shrink-0"
                         >
                           {t.inventory.adjustStock}
                         </button>

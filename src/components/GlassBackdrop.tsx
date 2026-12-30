@@ -4,6 +4,10 @@ interface GlassBackdropProps {
   variant?: 'light' | 'dark';
 }
 
+/**
+ * Animated 3D frosted-glass backdrop with gentle floating glass layers
+ * and smooth pointer-driven parallax depth.
+ */
 export function GlassBackdrop({ variant = 'light' }: GlassBackdropProps) {
   const layerRef = useRef<HTMLDivElement>(null);
 
@@ -32,10 +36,8 @@ export function GlassBackdrop({ variant = 'light' }: GlassBackdropProps) {
     };
 
     const onMove = (e: PointerEvent) => {
-      const nx = (e.clientX / window.innerWidth - 0.5) * -28;
-      const ny = (e.clientY / window.innerHeight - 0.5) * -22;
-      targetX = nx;
-      targetY = ny;
+      targetX = (e.clientX / window.innerWidth - 0.5) * -26;
+      targetY = (e.clientY / window.innerHeight - 0.5) * -20;
       if (!rafId) {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -53,106 +55,60 @@ export function GlassBackdrop({ variant = 'light' }: GlassBackdropProps) {
   return (
     <div
       aria-hidden="true"
-      className={`glass-backdrop-layer fixed inset-0 -z-10 overflow-hidden pointer-events-none select-none ${
-        isDark
-          ? 'bg-gradient-to-br from-[#061019] via-[#0A1A24] to-[#081520]'
-          : 'bg-gradient-to-br from-[#DCEAF3] via-[#E8F2EE] to-[#DCE4F5]'
-      }`}
+      className="glass-backdrop-layer fixed inset-0 -z-10 overflow-hidden pointer-events-none select-none"
+      style={{
+        background: isDark
+          ? 'linear-gradient(135deg, #090d16 0%, #0f172a 50%, #0b1322 100%)'
+          : 'linear-gradient(135deg, #e5eff8 0%, #eaf5f0 48%, #e6ecfa 100%)',
+      }}
     >
-      {/* Subtle Perspective Spatial Grid */}
-      <div
-        className="absolute inset-0 opacity-45"
-        style={{
-          backgroundImage: isDark
-            ? 'linear-gradient(rgba(148, 210, 190, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148, 210, 190, 0.06) 1px, transparent 1px)'
-            : 'linear-gradient(rgba(15, 81, 50, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(37, 99, 235, 0.035) 1px, transparent 1px)',
-          backgroundSize: '64px 64px',
-        }}
-      />
+      {/* Drifting soft ambient color washes */}
+      <div className="anim-orb-a absolute -top-32 -left-24 w-[44vw] h-[44vw] max-w-[640px] max-h-[640px] rounded-full bg-sky-200/60 blur-[105px]" />
+      <div className="anim-orb-b absolute top-[12%] -right-24 w-[40vw] h-[40vw] max-w-[580px] max-h-[580px] rounded-full bg-emerald-200/50 blur-[105px]" />
+      <div className="anim-orb-c absolute -bottom-32 left-[28%] w-[46vw] h-[46vw] max-w-[660px] max-h-[660px] rounded-full bg-indigo-200/50 blur-[115px]" />
 
-      {/* Ambient Refractive Color Orbs */}
-      <div
-        className={`anim-orb-a absolute -top-32 -left-24 w-[44vw] h-[44vw] max-w-[680px] max-h-[680px] rounded-full blur-[90px] ${
-          isDark
-            ? 'bg-emerald-500/22'
-            : 'bg-gradient-to-br from-emerald-300/55 via-teal-200/45 to-sky-300/40'
-        }`}
-      />
-      <div
-        className={`anim-orb-b absolute -bottom-36 -right-24 w-[46vw] h-[46vw] max-w-[720px] max-h-[720px] rounded-full blur-[96px] ${
-          isDark
-            ? 'bg-sky-500/20'
-            : 'bg-gradient-to-tr from-sky-300/55 via-indigo-200/48 to-cyan-200/45'
-        }`}
-      />
-      <div
-        className={`anim-orb-c absolute top-[28%] left-[36%] w-[34vw] h-[34vw] max-w-[520px] max-h-[520px] rounded-full blur-[100px] ${
-          isDark
-            ? 'bg-teal-400/14'
-            : 'bg-gradient-to-r from-amber-100/45 via-emerald-200/38 to-blue-200/40'
-        }`}
-      />
-
-      {/* Pointer-Parallax 3D Frosted Glass Planes & Prisms */}
+      {/* Pointer-parallax 3D floating frosted glass geometry */}
       <div ref={layerRef} className="absolute -inset-12 will-change-transform">
-        {/* Large tilted glass slab (top-right) */}
+        {/* Top-right tilted glass slab */}
         <div
-          className={`anim-prism-a absolute top-[8%] right-[6%] w-56 h-56 sm:w-72 sm:h-72 rounded-[36px] ${
-            isDark
-              ? 'bg-gradient-to-br from-white/14 via-emerald-300/8 to-transparent border border-white/20'
-              : 'bg-gradient-to-br from-white/62 via-white/24 to-emerald-100/20 border border-white/80'
-          }`}
-          style={{
-            backdropFilter: 'blur(18px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(18px) saturate(160%)',
-            boxShadow: isDark
-              ? '0 30px 70px -20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25)'
-              : '0 32px 64px -22px rgba(15, 35, 52, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
-          }}
-        />
-
-        {/* Floating frosted glass cube slab (bottom-left) */}
-        <div
-          className={`anim-prism-b absolute bottom-[10%] left-[5%] w-48 h-48 sm:w-64 sm:h-64 rounded-[32px] ${
-            isDark
-              ? 'bg-gradient-to-tr from-sky-400/12 via-white/8 to-transparent border border-white/18'
-              : 'bg-gradient-to-tr from-sky-100/45 via-white/48 to-white/18 border border-white/75'
-          }`}
+          className="anim-prism-a absolute top-[9%] right-[7%] w-52 h-52 sm:w-68 sm:h-68 rounded-[32px] bg-gradient-to-br from-white/65 via-white/25 to-emerald-100/20 border border-white/80"
           style={{
             backdropFilter: 'blur(16px) saturate(155%)',
             WebkitBackdropFilter: 'blur(16px) saturate(155%)',
-            boxShadow: isDark
-              ? '0 28px 65px -18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2)'
-              : '0 28px 56px -20px rgba(30, 64, 125, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+            boxShadow:
+              '0 28px 60px -22px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92)',
           }}
         />
 
-        {/* Mid-depth diamond prism (center-right lower) */}
+        {/* Bottom-left frosted glass cube slab */}
         <div
-          className={`anim-prism-c absolute top-[54%] right-[24%] w-32 h-32 sm:w-44 sm:h-44 rounded-[26px] ${
-            isDark
-              ? 'bg-gradient-to-br from-teal-300/14 via-white/6 to-transparent border border-white/18'
-              : 'bg-gradient-to-br from-teal-100/42 via-white/50 to-indigo-100/24 border border-white/80'
-          }`}
+          className="anim-prism-b absolute bottom-[10%] left-[6%] w-44 h-44 sm:w-60 sm:h-60 rounded-[28px] bg-gradient-to-tr from-sky-100/50 via-white/45 to-white/15 border border-white/75"
           style={{
             backdropFilter: 'blur(14px) saturate(150%)',
             WebkitBackdropFilter: 'blur(14px) saturate(150%)',
-            boxShadow: isDark
-              ? '0 24px 50px -16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22)'
-              : '0 22px 44px -18px rgba(15, 81, 50, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92)',
+            boxShadow:
+              '0 24px 52px -20px rgba(30, 58, 138, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
           }}
         />
 
-        {/* Rotating 3D Glass Halo Ring (top-left depth anchor) */}
+        {/* Center-right floating diamond prism */}
         <div
-          className={`anim-prism-ring absolute top-[18%] left-[24%] w-64 h-64 sm:w-80 sm:h-80 rounded-full border-[14px] ${
-            isDark
-              ? 'border-white/10 shadow-[0_0_80px_rgba(52,211,153,0.12)]'
-              : 'border-white/45 shadow-[0_0_70px_rgba(255,255,255,0.65)]'
-          }`}
+          className="anim-prism-c absolute top-[54%] right-[22%] w-28 h-28 sm:w-40 sm:h-40 rounded-[24px] bg-gradient-to-br from-teal-100/45 via-white/50 to-indigo-100/25 border border-white/80"
+          style={{
+            backdropFilter: 'blur(12px) saturate(145%)',
+            WebkitBackdropFilter: 'blur(12px) saturate(145%)',
+            boxShadow:
+              '0 20px 42px -18px rgba(15, 23, 42, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+          }}
+        />
+
+        {/* Slow rotating frosted glass halo ring */}
+        <div
+          className="anim-prism-ring absolute top-[18%] left-[22%] w-60 h-60 sm:w-76 sm:h-76 rounded-full border-[12px] border-white/50"
           style={{
             backdropFilter: 'blur(6px)',
             WebkitBackdropFilter: 'blur(6px)',
+            boxShadow: '0 0 60px rgba(255, 255, 255, 0.55)',
           }}
         />
       </div>

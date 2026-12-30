@@ -137,7 +137,7 @@ export function StaffView({
 
       {invites.length > 0 && (
         <div className="bg-[#ECF5F0] border border-[#CFE5D8] rounded-lg p-5 space-y-2">
-          <p className="text-sm font-semibold text-[#0F5132]">
+          <p className="text-sm font-semibold text-foreground">
             {bn ? 'আপনার ব্রাঞ্চ অ্যাসাইনমেন্টসমূহ' : 'Your branch assignments'}
           </p>
           {invites.map((inv) => (
@@ -151,7 +151,7 @@ export function StaffView({
       )}
 
       {shops.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <Users className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'প্রথমে একটি দোকান যোগ করুন' : 'Add a shop first'}
@@ -163,7 +163,7 @@ export function StaffView({
           </p>
         </div>
       ) : staffMembers.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <Users className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'কোনো স্টাফ যোগ করা হয়নি' : 'No staff assigned yet'}
@@ -183,11 +183,11 @@ export function StaffView({
           </button>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{bn ? 'নাম ও ইমেইল' : 'Name & email'}</th>
                   <th className="py-3 px-4">{bn ? 'দোকান' : 'Assigned shop'}</th>
                   <th className="py-3 px-4">{bn ? 'পদবি' : 'Role'}</th>
@@ -196,9 +196,9 @@ export function StaffView({
                   <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {staffMembers.map((m) => (
-                  <tr key={m.id} className="hover:bg-white/45 transition-colors">
+                  <tr key={m.id} className="hover:bg-muted/60 transition-colors">
                     <td className="py-3 px-6">
                       <p className="font-medium text-[#111827]">{m.name}</p>
                       <p className="text-xs text-[#6B7280]">{m.email}</p>
@@ -272,7 +272,7 @@ export function StaffView({
                 maxLength={80}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-ring"
               />
             </div>
             <div>
@@ -285,7 +285,7 @@ export function StaffView({
                 maxLength={160}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-ring"
               />
             </div>
           </div>
@@ -299,7 +299,7 @@ export function StaffView({
                 required
                 value={shopId}
                 onChange={(e) => setShopId(e.target.value)}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-ring"
               >
                 {shops.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -317,7 +317,7 @@ export function StaffView({
                 maxLength={30}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm border border-[#D1D5DB] rounded-md focus:outline-none focus:border-ring"
               />
             </div>
           </div>
@@ -330,7 +330,7 @@ export function StaffView({
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as StaffRole)}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-ring"
               >
                 <option value="manager">Manager</option>
                 <option value="cashier">Cashier</option>
@@ -343,7 +343,7 @@ export function StaffView({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as StaffStatus)}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-[#0F5132]"
+                className="w-full px-3 py-2 text-sm glass-input rounded-xl focus:outline-none focus:border-ring"
               >
                 <option value="active">Active</option>
                 <option value="disabled">Disabled</option>

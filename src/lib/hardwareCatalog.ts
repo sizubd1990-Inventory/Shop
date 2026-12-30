@@ -14,10 +14,18 @@ export const HARDWARE_CATEGORIES: HardwareCategoryDef[] = [
   { name: 'Fasteners & Locks', labelBn: 'নাট-বোল্ট ও তালা', prefix: 'FN', color: '#B45309' },
   { name: 'Construction & Steel', labelBn: 'নির্মাণ সামগ্রী', prefix: 'CN', color: '#4F46E5' },
   { name: 'Safety & Accessories', labelBn: 'সেফটি ও এক্সেসরিজ', prefix: 'SF', color: '#E11D48' },
+  { name: 'HDPE Coil Pipe Double Layer', labelBn: 'HDPE কয়েল পাইপ', prefix: 'HD', color: '#0284C7' },
+  { name: 'uPVC Pipe 82mm', labelBn: 'uPVC পাইপ 82mm', prefix: 'P82', color: '#0D9488' },
+  { name: 'uPVC Pipe 110mm', labelBn: 'uPVC পাইপ 110mm', prefix: 'P110', color: '#0F766E' },
+  { name: 'uPVC Filter 110mm', labelBn: 'uPVC ফিল্টার 110mm', prefix: 'F110', color: '#0369A1' },
+  { name: 'uPVC Pipe 160mm', labelBn: 'uPVC পাইপ 160mm', prefix: 'P160', color: '#1D4ED8' },
+  { name: 'uPVC Pipe 200mm', labelBn: 'uPVC পাইপ 200mm', prefix: 'P200', color: '#4338CA' },
 ];
 
 export const HARDWARE_UNITS = [
   'pcs',
+  'Piece',
+  'RFT',
   'set',
   'box',
   'tin',
@@ -426,9 +434,233 @@ export const HARDWARE_CATALOG_PRESETS: HardwareProductPreset[] = [
   },
 ];
 
+export interface PipeCatalogPreset {
+  name: string;
+  sku: string;
+  category: string;
+  unit: string;
+  costPrice: number;
+  sellingPrice: number;
+  reorderLevel: number;
+  supplierName: string;
+  notes: string;
+}
+
+export const PIPE_CATALOG_PRESETS: PipeCatalogPreset[] = [
+  // HDPE Coil Pipe Double Layer
+  {
+    name: 'HDPE Coil Pipe D/Layer 3/4" X 500 (Green)',
+    sku: '84128',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 14.5,
+    sellingPrice: 19.5,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.00 - 2.20 | TP: 14.50 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer 1" X 500 (Green)',
+    sku: '84129',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 17.8,
+    sellingPrice: 24.0,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.00 - 2.20 | TP: 17.80 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer 1½" X 500 (Green)',
+    sku: '84130',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 34.4,
+    sellingPrice: 47.0,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.20 - 2.40 | TP: 34.40 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer ½" x 500\' (Blue)',
+    sku: '84016',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 9.8,
+    sellingPrice: 14.0,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.00 - 2.20 | TP: 9.80 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer ¾" x 500\' (Blue)',
+    sku: '84017',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 12.65,
+    sellingPrice: 17.5,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.00 - 2.20 | TP: 12.65 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer 1" x 500\' -(Blue)',
+    sku: '84018',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 16.0,
+    sellingPrice: 22.0,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.00 - 2.20 | TP: 16.00 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer 1.25" x 500\' -(Blue)',
+    sku: '70947',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 25.2,
+    sellingPrice: 34.0,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.00 - 2.20 | TP: 25.20 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer 1½" x 500\' (Blue)',
+    sku: '84019',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 31.5,
+    sellingPrice: 42.5,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.20 - 2.40 | TP: 31.50 | Status: Active',
+  },
+  {
+    name: 'HDPE Coil Pipe D/Layer 2" x 500\' (Blue)',
+    sku: '70948',
+    category: 'HDPE Coil Pipe Double Layer',
+    unit: 'RFT',
+    costPrice: 48.25,
+    sellingPrice: 64.5,
+    reorderLevel: 500,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 500 | Thickness: 2.80 - 3.20 | TP: 48.25 | Status: Active',
+  },
+  // uPVC Pipe 82mm
+  {
+    name: 'uPVC Pipe 82mm X 6M Popular',
+    sku: '70887',
+    category: 'uPVC Pipe 82mm',
+    unit: 'Piece',
+    costPrice: 810.0,
+    sellingPrice: 1080.0,
+    reorderLevel: 10,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 1.60 - 1.80 | TP: 810.00 | Status: Active',
+  },
+  // uPVC Pipe 110mm
+  {
+    name: 'uPVC Pipe 110mm x 6M Super Special',
+    sku: '985021',
+    category: 'uPVC Pipe 110mm',
+    unit: 'Piece',
+    costPrice: 1685.0,
+    sellingPrice: 2250.0,
+    reorderLevel: 10,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 3.00 - 3.30 | TP: 1685.00 | Status: Active',
+  },
+  {
+    name: 'uPVC Pipe 110mm x 6M Popular (SP)',
+    sku: '84269',
+    category: 'uPVC Pipe 110mm',
+    unit: 'Piece',
+    costPrice: 1405.0,
+    sellingPrice: 1900.0,
+    reorderLevel: 10,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 2.40 - 2.70 | TP: 1405.00 | Status: Active',
+  },
+  {
+    name: 'uPVC Pipe 110mmX6M Eco Sani (G)',
+    sku: '83704',
+    category: 'uPVC Pipe 110mm',
+    unit: 'Piece',
+    costPrice: 990.0,
+    sellingPrice: 1325.0,
+    reorderLevel: 10,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 1.70 - 1.75 | TP: 990.00 | Status: Active',
+  },
+  {
+    name: 'uPVC Pipe 110mm X 6M Super',
+    sku: '97102',
+    category: 'uPVC Pipe 110mm',
+    unit: 'Piece',
+    costPrice: 1585.0,
+    sellingPrice: 2140.0,
+    reorderLevel: 10,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 2.70 - 3.00 | TP: 1585.00 | Status: Active',
+  },
+  {
+    name: 'uPVC Pipe 110mm X 6M Samrat(W)',
+    sku: '84199',
+    category: 'uPVC Pipe 110mm',
+    unit: 'Piece',
+    costPrice: 1860.0,
+    sellingPrice: 2650.0,
+    reorderLevel: 10,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 2.50-3.00 | TP: 1860.00 | Status: Active',
+  },
+  // uPVC Filter 110mm
+  {
+    name: 'uPVC Filter 110mm x 3M Super',
+    sku: '98350',
+    category: 'uPVC Filter 110mm',
+    unit: 'Piece',
+    costPrice: 750.0,
+    sellingPrice: 1005.0,
+    reorderLevel: 10,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 2.70 - 3.00 | TP: 750.00 | Status: Active',
+  },
+  // uPVC Pipe 160mm
+  {
+    name: 'uPVC Pipe 160 mmx6M Sanitary - 3.7mm (G)',
+    sku: '985214',
+    category: 'uPVC Pipe 160mm',
+    unit: 'Piece',
+    costPrice: 3190.0,
+    sellingPrice: 4250.0,
+    reorderLevel: 6,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 3.70 - 4.20 | TP: 3190.00 | Status: Active',
+  },
+  {
+    name: 'uPVC Pipe 160mm X 6M Popular SP',
+    sku: '70701',
+    category: 'uPVC Pipe 160mm',
+    unit: 'Piece',
+    costPrice: 2175.0,
+    sellingPrice: 2900.0,
+    reorderLevel: 6,
+    supplierName: 'RFL Plumbing & Sanitary',
+    notes: 'Do Factor: 1 | Thickness: 2.50 - 2.80 | TP: 2175.00 | Status: Active',
+  },
+];
+
 export function getHardwareCategoryMeta(category: string): HardwareCategoryDef | undefined {
   const lower = category.trim().toLowerCase();
+  if (!lower) return undefined;
+  const exact = HARDWARE_CATEGORIES.find((c) => c.name.toLowerCase() === lower);
+  if (exact) return exact;
   return HARDWARE_CATEGORIES.find(
-    (c) => c.name.toLowerCase() === lower || lower.startsWith(c.name.split(' ')[0].toLowerCase()),
+    (c) =>
+      !c.name.toLowerCase().startsWith('upvc') &&
+      !c.name.toLowerCase().startsWith('hdpe') &&
+      lower.startsWith(c.name.split(' ')[0].toLowerCase()),
   );
 }

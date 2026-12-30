@@ -385,8 +385,8 @@ export function OverviewView({
 
   if (shops.length === 0 && products.length === 0) {
     return (
-      <div className="glass-panel glass-enter rounded-3xl p-8 sm:p-12 max-w-3xl">
-        <p className="text-xs font-semibold text-[#0F5132]">
+      <div className="glass-panel glass-enter rounded-xl p-8 sm:p-12 max-w-3xl">
+        <p className="text-xs font-semibold text-foreground">
           {businessName || t.brand}
         </p>
         <h1
@@ -421,7 +421,7 @@ export function OverviewView({
               type="button"
               onClick={() => void onLoadHardwareShop()}
               disabled={loadingHardware}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#1D4ED8] bg-[#EFF6FF]/75 backdrop-blur-md border border-[#BFDBFE] rounded-xl hover:bg-[#DBEAFE]/80 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#1D4ED8] bg-[#EFF6FF]/75 border border-[#BFDBFE] rounded-xl hover:bg-[#DBEAFE]/80 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
             >
               {loadingHardware
                 ? bn
@@ -434,9 +434,9 @@ export function OverviewView({
           )}
         </div>
 
-        <div className="mt-10 pt-6 border-t border-white/60 grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
+        <div className="mt-10 pt-6 border-t border-border grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
           <div>
-            <p className="font-mono text-xs font-semibold text-[#0F5132]">01</p>
+            <p className="font-mono text-xs font-semibold text-foreground">01</p>
             <p className="mt-1 font-medium text-[#111827]">
               {bn ? 'দোকান ও গোডাউন যোগ করুন' : 'Add shops & warehouses'}
             </p>
@@ -488,7 +488,7 @@ export function OverviewView({
                 <button
                   type="button"
                   onClick={() => onSelectShop('all')}
-                  className="text-[#0F5132] font-medium hover:underline whitespace-nowrap"
+                  className="text-foreground font-medium hover:underline whitespace-nowrap"
                 >
                   {t.common.allShops}
                 </button>
@@ -501,7 +501,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('customers')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#6D28D9] bg-[#F5F3FF]/75 backdrop-blur-md border border-white/80 rounded-xl hover:bg-[#EDE9FE]/85 transition-all whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#6D28D9] bg-[#F5F3FF]/75 border border-border rounded-xl hover:bg-[#EDE9FE]/85 transition-all whitespace-nowrap shrink-0"
           >
             <UserPlus className="w-3.5 h-3.5" />
             {bn ? '+ কাস্টমার' : '+ Customer'}
@@ -509,7 +509,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => (onOpenAccounts ? onOpenAccounts('receive') : onNavigate('accounts'))}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#15803D] bg-[#F0FDF4]/75 backdrop-blur-md border border-white/80 rounded-xl hover:bg-[#DCFCE7]/85 transition-all whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#15803D] bg-[#F0FDF4]/75 border border-border rounded-xl hover:bg-[#DCFCE7]/85 transition-all whitespace-nowrap shrink-0"
           >
             <ArrowDownLeft className="w-3.5 h-3.5" />
             {bn ? '+ জমা' : '+ Receive'}
@@ -517,7 +517,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => (onOpenAccounts ? onOpenAccounts('expense') : onNavigate('accounts'))}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#C2410C] bg-[#FFF7ED]/75 backdrop-blur-md border border-white/80 rounded-xl hover:bg-[#FFEDD5]/85 transition-all whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#C2410C] bg-[#FFF7ED]/75 border border-border rounded-xl hover:bg-[#FFEDD5]/85 transition-all whitespace-nowrap shrink-0"
           >
             <ArrowUpRight className="w-3.5 h-3.5" />
             {bn ? '+ খরচ' : '+ Expense'}
@@ -525,7 +525,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('inventory')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0F766E] bg-[#F0FDFA]/70 backdrop-blur-md border border-white/80 rounded-xl hover:bg-[#CCFBF1]/80 transition-all whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0F766E] bg-[#F0FDFA]/70 border border-border rounded-xl hover:bg-[#CCFBF1]/80 transition-all whitespace-nowrap shrink-0"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             {bn ? '+ স্টক' : '+ Stock'}
@@ -548,9 +548,9 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('overview')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left flex items-center gap-3.5 hover:bg-white/60 transition-all"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left flex items-center gap-3.5 hover:bg-muted/60 transition-all"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#0F5132]/14 text-[#0F5132] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0">
               <LayoutDashboard className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -564,7 +564,7 @@ export function OverviewView({
           </button>
 
           {/* 2. Purchase (Suppliers, Products, Stock Matrix) */}
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 space-y-2.5">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg p-4 space-y-2.5">
             <button
               type="button"
               onClick={() => onNavigate('products')}
@@ -582,7 +582,7 @@ export function OverviewView({
                 </p>
               </div>
             </button>
-            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/55">
+            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border">
               <button
                 type="button"
                 onClick={() => onNavigate('suppliers')}
@@ -622,7 +622,7 @@ export function OverviewView({
           </div>
 
           {/* 3. Sales & POS (Sales, Customers, Stock Ledger) */}
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 space-y-2.5">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg p-4 space-y-2.5">
             <button
               type="button"
               onClick={() => onNavigate('sales')}
@@ -640,7 +640,7 @@ export function OverviewView({
                 </p>
               </div>
             </button>
-            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/55">
+            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border">
               <button
                 type="button"
                 onClick={() => onNavigate('sales')}
@@ -683,7 +683,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('daily_cost')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left flex items-center gap-3.5 hover:bg-white/60 transition-all"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left flex items-center gap-3.5 hover:bg-muted/60 transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-[#C2410C]/14 text-[#C2410C] flex items-center justify-center shrink-0">
               <CalendarDays className="w-5 h-5" />
@@ -702,7 +702,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('shop_cost')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left flex items-center gap-3.5 hover:bg-white/60 transition-all"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left flex items-center gap-3.5 hover:bg-muted/60 transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-[#2563EB]/14 text-[#2563EB] flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5" />
@@ -721,7 +721,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('staff_bill')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left flex items-center gap-3.5 hover:bg-white/60 transition-all"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left flex items-center gap-3.5 hover:bg-muted/60 transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/14 text-[#7C3AED] flex items-center justify-center shrink-0">
               <UserCheck className="w-5 h-5" />
@@ -740,7 +740,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('staff')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left flex items-center gap-3.5 hover:bg-white/60 transition-all"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left flex items-center gap-3.5 hover:bg-muted/60 transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-[#4F46E5]/14 text-[#4F46E5] flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
@@ -759,7 +759,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('accounts')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left flex items-center gap-3.5 hover:bg-white/60 transition-all"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left flex items-center gap-3.5 hover:bg-muted/60 transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-[#15803D]/14 text-[#15803D] flex items-center justify-center shrink-0">
               <Wallet className="w-5 h-5" />
@@ -778,7 +778,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('settings')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left flex items-center gap-3.5 hover:bg-white/60 transition-all"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left flex items-center gap-3.5 hover:bg-muted/60 transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-[#475569]/14 text-[#334155] flex items-center justify-center shrink-0">
               <Settings className="w-5 h-5" />
@@ -800,7 +800,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => (onOpenSalesReport ? onOpenSalesReport('daily') : onNavigate('sales'))}
-          className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 text-left transition-colors hover:bg-white/55"
+          className="glass-panel glass-3d-card glass-enter rounded-lg p-5 text-left transition-colors hover:bg-muted/60"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#1D4ED8]">{bn ? 'বিক্রয় (Sales)' : 'Sales'}</p>
@@ -811,7 +811,7 @@ export function OverviewView({
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
             {formatMoney(metrics.totalSalesRevenue, currency)}
           </p>
-          <div className="mt-3 pt-2.5 border-t border-white/55 grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+          <div className="mt-3 pt-2.5 border-t border-border grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
             <div>
               <span className="text-[#6B7280] block">{bn ? 'আজ' : 'Today'}</span>
               <span className="font-semibold text-[#0F172A]">{formatMoney(metrics.todaySales, currency)}</span>
@@ -826,7 +826,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => (onOpenAccounts ? onOpenAccounts('receive') : onNavigate('accounts'))}
-          className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 text-left transition-colors hover:bg-white/55"
+          className="glass-panel glass-3d-card glass-enter rounded-lg p-5 text-left transition-colors hover:bg-muted/60"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#15803D]">{bn ? 'জমা (Receive)' : 'Receive'}</p>
@@ -837,7 +837,7 @@ export function OverviewView({
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-[#15803D]">
             {formatMoney(metrics.totalReceive, currency)}
           </p>
-          <div className="mt-3 pt-2.5 border-t border-white/55 grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+          <div className="mt-3 pt-2.5 border-t border-border grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
             <div>
               <span className="text-[#6B7280] block">{bn ? 'আজ' : 'Today'}</span>
               <span className="font-semibold text-[#0F172A]">{formatMoney(metrics.todayReceive, currency)}</span>
@@ -852,7 +852,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => (onOpenAccounts ? onOpenAccounts('expense') : onNavigate('accounts'))}
-          className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 text-left transition-colors hover:bg-white/55"
+          className="glass-panel glass-3d-card glass-enter rounded-lg p-5 text-left transition-colors hover:bg-muted/60"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#C2410C]">{bn ? 'খরচ (Expense)' : 'Expense'}</p>
@@ -863,7 +863,7 @@ export function OverviewView({
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-[#C2410C]">
             {formatMoney(metrics.totalExpense, currency)}
           </p>
-          <div className="mt-3 pt-2.5 border-t border-white/55 grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+          <div className="mt-3 pt-2.5 border-t border-border grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
             <div>
               <span className="text-[#6B7280] block">{bn ? 'আজ' : 'Today'}</span>
               <span className="font-semibold text-[#0F172A]">{formatMoney(metrics.todayExpense, currency)}</span>
@@ -878,18 +878,18 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => (onOpenAccounts ? onOpenAccounts('summary') : onNavigate('accounts'))}
-          className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 text-left transition-colors hover:bg-white/55"
+          className="glass-panel glass-3d-card glass-enter rounded-lg p-5 text-left transition-colors hover:bg-muted/60"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#0F5132]">{bn ? 'ব্যালেন্স (Balance)' : 'Balance'}</p>
-            <div className="w-8 h-8 rounded-xl bg-[#0F5132]/12 text-[#0F5132] flex items-center justify-center shrink-0">
+            <p className="text-xs font-semibold text-foreground">{bn ? 'ব্যালেন্স (Balance)' : 'Balance'}</p>
+            <div className="w-8 h-8 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </div>
           </div>
-          <p className={`mt-2 text-2xl font-semibold font-mono tabular-nums ${metrics.totalBalance >= 0 ? 'text-[#0F5132]' : 'text-[#B91C1C]'}`}>
+          <p className={`mt-2 text-2xl font-semibold font-mono tabular-nums ${metrics.totalBalance >= 0 ? 'text-foreground' : 'text-[#B91C1C]'}`}>
             {formatMoney(metrics.totalBalance, currency)}
           </p>
-          <div className="mt-3 pt-2.5 border-t border-white/55 grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+          <div className="mt-3 pt-2.5 border-t border-border grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
             <div>
               <span className="text-[#6B7280] block">{bn ? 'আজ' : 'Today'}</span>
               <span className="font-semibold text-[#0F172A]">{formatMoney(metrics.todayBalance, currency)}</span>
@@ -903,11 +903,11 @@ export function OverviewView({
       </div>
 
       {/* Babsaye Row 2: Due, Stock Value, Low Stock Alerts */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 glass-panel glass-3d-card glass-enter rounded-2xl overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-3 glass-panel glass-3d-card glass-enter rounded-lg overflow-hidden">
         <button
           type="button"
           onClick={() => (onOpenSalesReport ? onOpenSalesReport('due') : onNavigate('sales'))}
-          className="p-5 text-left border-b sm:border-b-0 border-white/55 hover:bg-white/45 transition-colors"
+          className="p-5 text-left border-b sm:border-b-0 border-border hover:bg-muted/60 transition-colors"
         >
           <p className="text-xs font-medium text-[#B45309]">{bn ? 'মোট বাকি (Due Summary)' : 'Due Summary'}</p>
           <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#B91C1C]">
@@ -921,10 +921,10 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="p-5 text-left border-b sm:border-b-0 sm:border-l border-white/55 hover:bg-white/45 transition-colors"
+          className="p-5 text-left border-b sm:border-b-0 sm:border-l border-border hover:bg-muted/60 transition-colors"
         >
           <p className="text-xs font-medium text-[#0F766E]">{bn ? 'স্টক ভ্যালু (Stock Value)' : 'Stock Value'}</p>
-          <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-[#0F5132]">
+          <p className="mt-1.5 text-2xl font-semibold font-mono tabular-nums text-foreground">
             {formatMoney(metrics.costValue, currency)}
           </p>
           <p className="mt-1 text-[11px] text-[#52637A] font-mono tabular-nums">
@@ -935,7 +935,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('inventory')}
-          className="p-5 text-left sm:border-l border-white/55 hover:bg-white/45 transition-colors"
+          className="p-5 text-left sm:border-l border-border hover:bg-muted/60 transition-colors"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#334155]">{t.overview.lowStockAlerts}</p>
@@ -974,7 +974,7 @@ export function OverviewView({
 
       {/* Analytics + Shops Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 glass-panel glass-3d-card glass-enter rounded-2xl p-6 flex flex-col">
+        <div className="lg:col-span-7 glass-panel glass-3d-card glass-enter rounded-lg p-6 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {chartTab === 'cashflow'
@@ -993,7 +993,7 @@ export function OverviewView({
                 onClick={() => setChartTab('cashflow')}
                 className={`px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   chartTab === 'cashflow'
-                    ? 'bg-white/90 text-[#0F5132] shadow-sm'
+                    ? 'bg-background text-foreground shadow-sm'
                     : 'text-[#52637A] hover:text-[#0F172A]'
                 }`}
               >
@@ -1004,7 +1004,7 @@ export function OverviewView({
                 onClick={() => setChartTab('stock')}
                 className={`px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   chartTab === 'stock'
-                    ? 'bg-white/90 text-[#0F766E] shadow-sm'
+                    ? 'bg-background text-[#0F766E] shadow-sm'
                     : 'text-[#52637A] hover:text-[#0F172A]'
                 }`}
               >
@@ -1015,7 +1015,7 @@ export function OverviewView({
                 onClick={() => setChartTab('sales')}
                 className={`px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   chartTab === 'sales'
-                    ? 'bg-white/90 text-[#1D4ED8] shadow-sm'
+                    ? 'bg-background text-[#1D4ED8] shadow-sm'
                     : 'text-[#52637A] hover:text-[#0F172A]'
                 }`}
               >
@@ -1057,11 +1057,11 @@ export function OverviewView({
                             : 'Expense',
                     ]}
                     contentStyle={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                      backgroundColor: '#ffffff',
                       backdropFilter: 'blur(16px)',
-                      border: '1px solid rgba(255, 255, 255, 0.9)',
-                      borderRadius: '12px',
-                      boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
+                      border: '1px solid #e4e4e7',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 12px -2px rgba(0, 0, 0, 0.08)',
                       fontSize: '12px',
                     }}
                   />
@@ -1109,11 +1109,11 @@ export function OverviewView({
                         (payload?.[0]?.payload as { fullName?: string })?.fullName || ''
                       }
                       contentStyle={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                        backgroundColor: '#ffffff',
                         backdropFilter: 'blur(16px)',
-                        border: '1px solid rgba(255, 255, 255, 0.9)',
-                        borderRadius: '12px',
-                        boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
+                        border: '1px solid #e4e4e7',
+                        borderRadius: '8px',
+                        boxShadow: '0 4px 12px -2px rgba(0, 0, 0, 0.08)',
                         fontSize: '12px',
                       }}
                     />
@@ -1163,11 +1163,11 @@ export function OverviewView({
                   <Tooltip
                     formatter={(val) => [formatMoney(Number(val), currency), bn ? 'বিক্রয়' : 'Sales']}
                     contentStyle={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                      backgroundColor: '#ffffff',
                       backdropFilter: 'blur(16px)',
-                      border: '1px solid rgba(255, 255, 255, 0.9)',
-                      borderRadius: '12px',
-                      boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
+                      border: '1px solid #e4e4e7',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 12px -2px rgba(0, 0, 0, 0.08)',
                       fontSize: '12px',
                     }}
                   />
@@ -1187,8 +1187,8 @@ export function OverviewView({
         </div>
 
         {/* Shops Quick Switch List with Matching Color Key */}
-        <div className="lg:col-span-5 glass-panel glass-3d-card glass-enter rounded-2xl flex flex-col overflow-hidden">
-          <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-2">
+        <div className="lg:col-span-5 glass-panel glass-3d-card glass-enter rounded-lg flex flex-col overflow-hidden">
+          <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {bn ? 'আপনার দোকানসমূহ' : 'Your shops'}
             </h2>
@@ -1212,14 +1212,14 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate('shops')}
-                className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-foreground hover:underline whitespace-nowrap shrink-0"
               >
                 {bn ? 'ম্যানেজ' : 'Manage'}
               </button>
             </div>
           </div>
 
-          <div className="flex-1 divide-y divide-white/45">
+          <div className="flex-1 divide-y divide-border">
             {shopBreakdown.slice(0, 5).map(({ shop, units, value, sharePct, color }) => {
               const isActive = selectedShopId === shop.id;
               return (
@@ -1228,7 +1228,7 @@ export function OverviewView({
                   type="button"
                   onClick={() => onSelectShop(isActive ? 'all' : shop.id)}
                   className={`w-full px-6 py-3.5 text-left transition-colors ${
-                    isActive ? 'bg-[#0F5132]/10' : 'hover:bg-white/45'
+                    isActive ? 'bg-secondary' : 'hover:bg-muted/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -1260,7 +1260,7 @@ export function OverviewView({
                       <ChevronRight className="w-4 h-4 text-[#9CA3AF]" />
                     </div>
                   </div>
-                  <div className="mt-2.5 h-1.5 w-full bg-white/55 rounded-full overflow-hidden">
+                  <div className="mt-2.5 h-1.5 w-full bg-muted/60 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all"
                       style={{ width: `${Math.max(value > 0 ? 4 : 0, sharePct)}%`, backgroundColor: color }}
@@ -1280,7 +1280,7 @@ export function OverviewView({
 
       {/* Colorful Breakdown Reports: Payment Methods + Due vs Collected + Category Stock */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-4 glass-panel glass-3d-card glass-enter rounded-2xl p-6 flex flex-col">
+        <div className="lg:col-span-4 glass-panel glass-3d-card glass-enter rounded-lg p-6 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {bn ? 'আদায় বনাম বাকি' : 'Due vs Collected'}
@@ -1336,7 +1336,7 @@ export function OverviewView({
           )}
         </div>
 
-        <div className="lg:col-span-4 glass-panel glass-3d-card glass-enter rounded-2xl p-6 flex flex-col">
+        <div className="lg:col-span-4 glass-panel glass-3d-card glass-enter rounded-lg p-6 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {bn ? 'পেমেন্ট মাধ্যম' : 'Sales by payment'}
@@ -1375,11 +1375,11 @@ export function OverviewView({
                     <Tooltip
                       formatter={(val) => [formatMoney(Number(val), currency), bn ? 'বিক্রয়' : 'Sales']}
                       contentStyle={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                        backgroundColor: '#ffffff',
                         backdropFilter: 'blur(16px)',
-                        border: '1px solid rgba(255, 255, 255, 0.9)',
-                        borderRadius: '12px',
-                        boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
+                        border: '1px solid #e4e4e7',
+                        borderRadius: '8px',
+                        boxShadow: '0 4px 12px -2px rgba(0, 0, 0, 0.08)',
                         fontSize: '12px',
                       }}
                     />
@@ -1410,7 +1410,7 @@ export function OverviewView({
           )}
         </div>
 
-        <div className="lg:col-span-4 glass-panel glass-3d-card glass-enter rounded-2xl p-6 flex flex-col">
+        <div className="lg:col-span-4 glass-panel glass-3d-card glass-enter rounded-lg p-6 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {bn ? 'ক্যাটাগরি স্টক মূল্য' : 'Stock by category'}
@@ -1441,7 +1441,7 @@ export function OverviewView({
                       · {row.pct}%
                     </span>
                   </div>
-                  <div className="h-2 w-full bg-white/55 rounded-full overflow-hidden">
+                  <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all"
                       style={{
@@ -1459,8 +1459,8 @@ export function OverviewView({
 
       {/* Operations Split: Activity + Reorder Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 glass-panel glass-3d-card glass-enter rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-4">
+        <div className="lg:col-span-7 glass-panel glass-3d-card glass-enter rounded-lg overflow-hidden">
+          <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-4">
             <h2 className="text-sm font-semibold font-display text-[#0F172A]">
               {t.overview.recentMovements}
             </h2>
@@ -1478,7 +1478,7 @@ export function OverviewView({
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#52637A]">
+                  <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#52637A]">
                     <th className="py-2.5 px-6">{t.sales.date}</th>
                     <th className="py-2.5 px-4">{t.inventory.shop}</th>
                     <th className="py-2.5 px-4">{t.inventory.product}</th>
@@ -1487,14 +1487,14 @@ export function OverviewView({
                     <th className="py-2.5 px-6 text-right">{t.ledger.balance}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/40">
+                <tbody className="divide-y divide-border">
                   {scopedMovements.map((m) => {
                     const shop = shopMap.get(m.shopId);
                     const prod = productMap.get(m.productId);
                     const isPositive = m.quantityDelta >= 0;
                     const meta = MOVEMENT_COLORS[m.type];
                     return (
-                      <tr key={m.id} className="hover:bg-white/40 transition-colors">
+                      <tr key={m.id} className="hover:bg-muted/60 transition-colors">
                         <td className="py-2.5 px-6 text-xs text-[#6B7280] whitespace-nowrap font-mono tabular-nums">
                           {formatTimestamp(m.createdAt, language)}
                         </td>
@@ -1527,8 +1527,8 @@ export function OverviewView({
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-2">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold font-display text-[#0F172A]">
                 {t.overview.lowStockQueue}
               </h2>
@@ -1545,7 +1545,7 @@ export function OverviewView({
                 {bn ? 'সব পণ্য পর্যাপ্ত স্টকে আছে।' : 'All items above reorder level.'}
               </p>
             ) : (
-              <div className="divide-y divide-white/45">
+              <div className="divide-y divide-border">
                 {metrics.lowStock.slice(0, 5).map(({ inv, product, shop }) => {
                   const isOut = inv.quantity === 0;
                   const pct =
@@ -1574,7 +1574,7 @@ export function OverviewView({
                           </p>
                         </div>
                       </div>
-                      <div className="h-1.5 w-full bg-white/55 rounded-full overflow-hidden">
+                      <div className="h-1.5 w-full bg-muted/60 rounded-full overflow-hidden">
                         <div
                           className="h-full rounded-full"
                           style={{
@@ -1591,11 +1591,11 @@ export function OverviewView({
           </div>
 
           {/* Workspace Snapshot Row with Semantic Icon Tiles */}
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl grid grid-cols-2 overflow-hidden">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg grid grid-cols-2 overflow-hidden">
             <button
               type="button"
               onClick={() => onNavigate('transfers')}
-              className="p-4 text-left border-b border-white/55 hover:bg-white/45 transition-colors"
+              className="p-4 text-left border-b border-border hover:bg-muted/60 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-[#334155]">{bn ? 'পেন্ডিং ট্রান্সফার' : 'Pending transfers'}</p>
@@ -1615,7 +1615,7 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('staff')}
-              className="p-4 text-left border-b border-l border-white/55 hover:bg-white/45 transition-colors"
+              className="p-4 text-left border-b border-l border-border hover:bg-muted/60 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-[#334155]">{bn ? 'স্টাফ ও ম্যানেজার' : 'Staff'}</p>
@@ -1631,7 +1631,7 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('suppliers')}
-              className="p-4 text-left hover:bg-white/45 transition-colors"
+              className="p-4 text-left hover:bg-muted/60 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-[#334155]">{bn ? 'সাপ্লায়ার' : 'Suppliers'}</p>
@@ -1647,15 +1647,15 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('products')}
-              className="p-4 text-left border-l border-white/55 hover:bg-white/45 transition-colors"
+              className="p-4 text-left border-l border-border hover:bg-muted/60 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-[#334155]">{bn ? 'মোট প্রোডাক্ট' : 'Products'}</p>
-                <div className="w-7 h-7 rounded-lg bg-[#0F5132]/14 text-[#0F5132] flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-secondary text-foreground flex items-center justify-center shrink-0">
                   <Package className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <p className="mt-1.5 text-lg font-semibold font-mono tabular-nums text-[#0F5132]">
+              <p className="mt-1.5 text-lg font-semibold font-mono tabular-nums text-foreground">
                 {products.length}
               </p>
             </button>

@@ -66,7 +66,7 @@ export function SettingsView({
 
       <form
         onSubmit={handleSubmit}
-        className="glass-panel glass-enter rounded-2xl p-6 space-y-5"
+        className="glass-panel glass-enter rounded-lg p-6 space-y-5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

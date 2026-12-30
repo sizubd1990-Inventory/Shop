@@ -336,7 +336,7 @@ export function ExpenseModuleView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-start gap-3">
           <div
-            className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border border-white/75 mt-0.5"
+            className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0 border border-border mt-0.5"
             style={{ backgroundColor: `${modeMeta.accent}1A`, color: modeMeta.accent }}
           >
             <HeaderIcon className="w-5 h-5" />
@@ -371,7 +371,7 @@ export function ExpenseModuleView({
       {/* KPI Cards */}
       {mode === 'shop_cost' ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-4">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg p-4">
             <p className="text-xs font-medium text-[#64748B]">{bn ? 'মোট দোকান খরচ' : 'Total Shop Cost'}</p>
             <p className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#0F172A] mt-1">
               {formatMoney(stats.total, currency)}
@@ -383,7 +383,7 @@ export function ExpenseModuleView({
           <button
             type="button"
             onClick={() => setShopTab('fare')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left hover:bg-white/55 transition-colors"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left hover:bg-muted/60 transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#0284C7]">{bn ? 'ভাড়া (Fare)' : 'Fare / Rent'}</p>
@@ -396,7 +396,7 @@ export function ExpenseModuleView({
           <button
             type="button"
             onClick={() => setShopTab('electricity')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left hover:bg-white/55 transition-colors"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left hover:bg-muted/60 transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#D97706]">
@@ -411,7 +411,7 @@ export function ExpenseModuleView({
           <button
             type="button"
             onClick={() => setShopTab('others')}
-            className="glass-panel glass-3d-card glass-enter rounded-2xl p-4 text-left hover:bg-white/55 transition-colors"
+            className="glass-panel glass-3d-card glass-enter rounded-lg p-4 text-left hover:bg-muted/60 transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#4F46E5]">{bn ? 'অন্যান্য খরচ' : 'Others Cost'}</p>
@@ -424,7 +424,7 @@ export function ExpenseModuleView({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
             <p className="text-xs font-semibold text-[#64748B]">{bn ? 'আজকের খরচ' : 'Today'}</p>
             <p
               className="text-2xl font-semibold font-mono tabular-nums mt-1.5"
@@ -433,13 +433,13 @@ export function ExpenseModuleView({
               {formatMoney(stats.today, currency)}
             </p>
           </div>
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
             <p className="text-xs font-semibold text-[#64748B]">{bn ? 'এই মাসের মোট' : 'This Month'}</p>
             <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F172A] mt-1.5">
               {formatMoney(stats.month, currency)}
             </p>
           </div>
-          <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+          <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
             <p className="text-xs font-semibold text-[#64748B]">
               {mode === 'staff_bill'
                 ? bn
@@ -472,7 +472,7 @@ export function ExpenseModuleView({
                 onClick={() => setShopTab(id)}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
                   shopTab === id
-                    ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                    ? 'bg-background text-[#0F172A] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#0F172A]'
                 }`}
               >
@@ -485,7 +485,7 @@ export function ExpenseModuleView({
 
       {/* Staff Bill quick breakdown strip */}
       {mode === 'staff_bill' && stats.staffTotals.length > 0 && (
-        <div className="glass-panel rounded-2xl p-4">
+        <div className="glass-panel rounded-lg p-4">
           <p className="text-xs font-semibold text-[#4B5563] mb-3">
             {bn ? 'স্টাফ অনুযায়ী মোট বিল' : 'Total paid by staff member'}
           </p>
@@ -506,7 +506,7 @@ export function ExpenseModuleView({
       )}
 
       {/* Filters */}
-      <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center gap-3">
+      <div className="glass-panel rounded-lg p-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -556,7 +556,7 @@ export function ExpenseModuleView({
 
       {/* Entries Table */}
       {filtered.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <HeaderIcon className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'এখনো কোনো হিসাব যুক্ত হয়নি' : 'No entries recorded yet'}
@@ -576,11 +576,11 @@ export function ExpenseModuleView({
           </button>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{bn ? 'তারিখ' : 'Date'}</th>
                   <th className="py-3 px-4">{bn ? 'খাত' : 'Category'}</th>
                   <th className="py-3 px-4">
@@ -597,11 +597,11 @@ export function ExpenseModuleView({
                   <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {filtered.map((tx) => {
                   const meta = PAYMENT_COLORS[tx.paymentMethod];
                   return (
-                    <tr key={tx.id} className="hover:bg-white/45 transition-colors">
+                    <tr key={tx.id} className="hover:bg-muted/60 transition-colors">
                       <td className="py-3 px-6 font-mono text-xs text-[#4B5563] whitespace-nowrap">
                         {tx.dateKey}
                       </td>
@@ -634,7 +634,7 @@ export function ExpenseModuleView({
                           <button
                             type="button"
                             onClick={() => openEdit(tx)}
-                            className="p-1.5 text-[#4B5563] hover:bg-white/70 rounded-lg"
+                            className="p-1.5 text-[#4B5563] hover:bg-muted/60 rounded-lg"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>

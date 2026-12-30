@@ -356,26 +356,26 @@ export function CustomersView({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-        <div className="p-4 border-b lg:border-b-0 border-white/55">
+      <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-lg overflow-hidden">
+        <div className="p-4 border-b lg:border-b-0 border-border">
           <p className="text-xs text-[#6B7280]">{bn ? 'পূর্বের বাকি' : 'Opening due'}</p>
           <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#6D28D9]">
             {formatMoney(summary.totalOpening, currency)}
           </p>
         </div>
-        <div className="p-4 border-b lg:border-b-0 border-l border-white/55">
+        <div className="p-4 border-b lg:border-b-0 border-l border-border">
           <p className="text-xs text-[#6B7280]">{bn ? 'মোট বিল' : 'Total billed'}</p>
           <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
             {formatMoney(summary.totalBilled, currency)}
           </p>
         </div>
-        <div className="p-4 lg:border-l border-white/55">
+        <div className="p-4 lg:border-l border-border">
           <p className="text-xs text-[#6B7280]">{bn ? 'মোট জমা / আদায়' : 'Total received'}</p>
           <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#15803D]">
             {formatMoney(summary.totalReceived, currency)}
           </p>
         </div>
-        <div className="p-4 border-l border-white/55">
+        <div className="p-4 border-l border-border">
           <p className="text-xs text-[#6B7280]">{bn ? 'বর্তমান মোট বাকি' : 'Current net due'}</p>
           <p
             className={`mt-1 text-xl font-semibold font-mono tabular-nums ${
@@ -415,7 +415,7 @@ export function CustomersView({
 
       {/* Customer Table */}
       {filtered.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <UserPlus className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'কোনো কাস্টমার পাওয়া যায়নি' : 'No customers yet'}
@@ -430,11 +430,11 @@ export function CustomersView({
           </button>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{bn ? 'কাস্টমার' : 'Customer'}</th>
                   <th className="py-3 px-4">{bn ? 'ফোন / ঠিকানা' : 'Phone / Address'}</th>
                   <th className="py-3 px-4">{bn ? 'গ্রুপ' : 'Group'}</th>
@@ -445,9 +445,9 @@ export function CustomersView({
                   <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {filtered.map((row) => (
-                  <tr key={row.customer.id} className="hover:bg-white/45 transition-colors">
+                  <tr key={row.customer.id} className="hover:bg-muted/60 transition-colors">
                     <td className="py-3 px-6">
                       <p className="font-medium text-[#111827]">{row.customer.name}</p>
                       {row.customer.company && (
@@ -501,7 +501,7 @@ export function CustomersView({
                           type="button"
                           title={bn ? 'এডিট' : 'Edit'}
                           onClick={() => openEdit(row.customer)}
-                          className="p-1.5 text-[#4B5563] hover:bg-white/70 rounded-lg transition-colors"
+                          className="p-1.5 text-[#4B5563] hover:bg-muted/60 rounded-lg transition-colors"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -751,10 +751,10 @@ export function CustomersView({
       >
         {activeStatement && (
           <div className="space-y-5 print-area-a4">
-            <div className="flex items-start justify-between gap-4 border-b border-white/55 pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
                 <p className="text-lg font-semibold font-display text-[#0F172A]">{businessName}</p>
-                <p className="text-sm font-medium text-[#0F5132] mt-1">{activeStatement.customer.name}</p>
+                <p className="text-sm font-medium text-foreground mt-1">{activeStatement.customer.name}</p>
                 <p className="text-xs text-[#6B7280]">
                   {[activeStatement.customer.company, activeStatement.customer.phone, activeStatement.customer.address]
                     .filter(Boolean)
@@ -809,7 +809,7 @@ export function CustomersView({
               ) : (
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-white/55 text-left text-[#6B7280]">
+                    <tr className="border-b border-border text-left text-[#6B7280]">
                       <th className="py-2">{bn ? 'ইনভয়েস' : 'Invoice'}</th>
                       <th className="py-2">{bn ? 'তারিখ' : 'Date'}</th>
                       <th className="py-2 text-right">{bn ? 'মোট' : 'Total'}</th>
@@ -817,13 +817,13 @@ export function CustomersView({
                       <th className="py-2 text-right">{bn ? 'বাকি' : 'Due'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/40">
+                  <tbody className="divide-y divide-border">
                     {activeStatement.invoices.map((s) => {
                       const due = s.dueAmount ?? (s.paymentMethod === 'due' ? s.totalAmount : 0);
                       const paid = s.paidAmount ?? Math.max(0, s.totalAmount - due);
                       return (
                         <tr key={s.id}>
-                          <td className="py-2 font-mono font-medium text-[#0F5132]">{s.invoiceNo}</td>
+                          <td className="py-2 font-mono font-medium text-foreground">{s.invoiceNo}</td>
                           <td className="py-2 font-mono text-[#6B7280]">{formatTimestamp(s.createdAt, language)}</td>
                           <td className="py-2 text-right font-mono">{formatMoney(s.totalAmount, currency)}</td>
                           <td className="py-2 text-right font-mono text-[#15803D]">{formatMoney(paid, currency)}</td>
@@ -845,7 +845,7 @@ export function CustomersView({
               ) : (
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-white/55 text-left text-[#6B7280]">
+                    <tr className="border-b border-border text-left text-[#6B7280]">
                       <th className="py-2">{bn ? 'তারিখ' : 'Date'}</th>
                       <th className="py-2">{bn ? 'খাত' : 'Category'}</th>
                       <th className="py-2">{bn ? 'মাধ্যম' : 'Method'}</th>
@@ -853,7 +853,7 @@ export function CustomersView({
                       <th className="py-2 text-right">{bn ? 'টাকা' : 'Amount'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/40">
+                  <tbody className="divide-y divide-border">
                     {activeStatement.receives.map((tx) => (
                       <tr key={tx.id}>
                         <td className="py-2 font-mono text-[#6B7280]">{tx.dateKey}</td>

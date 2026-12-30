@@ -456,7 +456,7 @@ export function VoucherView({
       <div className="flex flex-wrap items-end justify-between gap-4 no-print">
         <div>
           <h1 className="text-2xl font-semibold font-display text-[#111827] flex items-center gap-2.5">
-            <FileText className="w-6 h-6 text-[#0F5132]" />
+            <FileText className="w-6 h-6 text-foreground" />
             {titleText}
           </h1>
           <p className="text-sm text-[#6B7280] mt-1">
@@ -485,7 +485,7 @@ export function VoucherView({
             onClick={() => void handleDownloadPdf(printFormat)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium glass-btn-secondary rounded-xl whitespace-nowrap disabled:opacity-60"
           >
-            <Download className="w-4 h-4 text-[#0F5132]" />
+            <Download className="w-4 h-4 text-foreground" />
             {downloadingPdf
               ? bn
                 ? 'PDF তৈরি হচ্ছে...'
@@ -526,7 +526,7 @@ export function VoucherView({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 no-print">
         <div className="xl:col-span-7 space-y-5">
           {/* Shop Info + Voucher Meta */}
-          <div className="glass-panel rounded-2xl p-5 space-y-4">
+          <div className="glass-panel rounded-lg p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold font-display text-[#0F172A]">
                 {bn ? 'দোকানের তথ্য (Shop Header)' : 'Shop Information'}
@@ -606,7 +606,7 @@ export function VoucherView({
           </div>
 
           {/* Supplier / Customer Info */}
-          <div className="glass-panel rounded-2xl p-5 space-y-4">
+          <div className="glass-panel rounded-lg p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold font-display text-[#0F172A]">{partyHeading}</h2>
               <select
@@ -689,7 +689,7 @@ export function VoucherView({
           </div>
 
           {/* Line Items */}
-          <div className="glass-panel rounded-2xl p-5 space-y-3">
+          <div className="glass-panel rounded-lg p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold font-display text-[#0F172A]">
                 {bn ? 'পণ্যের বিবরণ (Items)' : 'Voucher Items'}
@@ -797,7 +797,7 @@ export function VoucherView({
           </div>
 
           {/* Totals & Payment */}
-          <div className="glass-panel rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="glass-panel rounded-lg p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-[#4B5563] mb-1">
                 {bn ? 'ছাড় (Discount)' : 'Discount'}
@@ -881,7 +881,7 @@ export function VoucherView({
                 type="button"
                 onClick={() => setPrintFormat('a4')}
                 className={`px-2.5 py-1 text-[11px] font-medium rounded-md ${
-                  printFormat === 'a4' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
+                  printFormat === 'a4' ? 'bg-background text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
                 }`}
               >
                 A4
@@ -890,7 +890,7 @@ export function VoucherView({
                 type="button"
                 onClick={() => setPrintFormat('pos')}
                 className={`px-2.5 py-1 text-[11px] font-medium rounded-md ${
-                  printFormat === 'pos' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
+                  printFormat === 'pos' ? 'bg-background text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
                 }`}
               >
                 POS 80mm
@@ -898,7 +898,7 @@ export function VoucherView({
             </div>
           </div>
 
-          <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="glass-panel rounded-lg p-4 sm:p-5 space-y-3">
             <div
               ref={previewRef}
               className="bg-white border border-gray-200 rounded-xl p-5 text-[#111827] shadow-sm"
@@ -912,7 +912,7 @@ export function VoucherView({
                 onClick={() => void handleDownloadPdf(printFormat)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium glass-btn-secondary rounded-lg disabled:opacity-60"
               >
-                <Download className="w-3.5 h-3.5 text-[#0F5132]" />
+                <Download className="w-3.5 h-3.5 text-foreground" />
                 {printFormat === 'pos'
                   ? bn
                     ? 'POS PDF ডাউনলোড'
@@ -960,7 +960,7 @@ export function VoucherView({
               {bn ? 'মোবাইল:' : 'Mobile:'} {shopPhone}
             </p>
           )}
-          <div className="mt-2 inline-block px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-[#0F5132]/10 text-[#0F5132] border border-[#0F5132]/30 rounded">
+          <div className="mt-2 inline-block px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-secondary text-foreground border border-border rounded">
             {isPurchase ? 'PURCHASE VOUCHER' : 'SALES VOUCHER'}
           </div>
         </div>
@@ -968,7 +968,7 @@ export function VoucherView({
         {/* Voucher Meta & Party Info */}
         <div className={isPos ? 'space-y-2' : 'grid grid-cols-2 gap-3'}>
           <div className="border border-gray-200 rounded-lg p-2.5 space-y-0.5 bg-gray-50/70">
-            <p className="text-[10px] font-bold uppercase text-[#0F5132]">
+            <p className="text-[10px] font-bold uppercase text-foreground">
               {isPurchase ? (bn ? 'সাপ্লায়ার' : 'Supplier') : bn ? 'কাস্টমার' : 'Customer'}
             </p>
             <p className="font-semibold text-gray-900">{partyName || '—'}</p>

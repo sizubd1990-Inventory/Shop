@@ -315,7 +315,7 @@ export function AccountsView({
           <button
             type="button"
             onClick={() => openCreate('expense')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#B91C1C] bg-[#FEF2F2]/75 backdrop-blur-md border border-[#FECACA] rounded-xl hover:bg-[#FEE2E2]/80 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#B91C1C] bg-[#FEF2F2]/75 border border-[#FECACA] rounded-xl hover:bg-[#FEE2E2]/80 transition-colors whitespace-nowrap shrink-0"
           >
             <ArrowUpCircle className="w-4 h-4" />
             {bn ? 'খরচ যুক্ত করুন' : 'Add expense'}
@@ -333,7 +333,7 @@ export function AccountsView({
 
       {/* Babsaye Summary Cards: Today / This Month / Total */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 space-y-2.5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-[#15803D]">{bn ? 'জমা (Receive)' : 'Receive / Deposit'}</p>
             <div className="w-8 h-8 rounded-xl bg-[#16A34A]/12 text-[#15803D] flex items-center justify-center">
@@ -343,7 +343,7 @@ export function AccountsView({
           <p className="text-2xl font-semibold font-mono tabular-nums text-[#15803D]">
             {formatMoney(stats.totalReceive, currency)}
           </p>
-          <div className="pt-2 border-t border-white/55 flex justify-between text-xs font-mono text-[#4B5563]">
+          <div className="pt-2 border-t border-border flex justify-between text-xs font-mono text-[#4B5563]">
             <span>
               {bn ? 'আজ' : 'Today'}: {formatMoney(stats.todayReceive, currency)}
             </span>
@@ -353,7 +353,7 @@ export function AccountsView({
           </div>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 space-y-2.5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-[#B91C1C]">{bn ? 'খরচ (Expense)' : 'Expense'}</p>
             <div className="w-8 h-8 rounded-xl bg-[#DC2626]/12 text-[#B91C1C] flex items-center justify-center">
@@ -363,7 +363,7 @@ export function AccountsView({
           <p className="text-2xl font-semibold font-mono tabular-nums text-[#B91C1C]">
             {formatMoney(stats.totalExpense, currency)}
           </p>
-          <div className="pt-2 border-t border-white/55 flex justify-between text-xs font-mono text-[#4B5563]">
+          <div className="pt-2 border-t border-border flex justify-between text-xs font-mono text-[#4B5563]">
             <span>
               {bn ? 'আজ' : 'Today'}: {formatMoney(stats.todayExpense, currency)}
             </span>
@@ -373,21 +373,21 @@ export function AccountsView({
           </div>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 space-y-2.5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-[#0F5132]">{bn ? 'ব্যালেন্স (Balance)' : 'Net Balance'}</p>
-            <div className="w-8 h-8 rounded-xl bg-[#0F5132]/12 text-[#0F5132] flex items-center justify-center">
+            <p className="text-xs font-semibold text-foreground">{bn ? 'ব্যালেন্স (Balance)' : 'Net Balance'}</p>
+            <div className="w-8 h-8 rounded-xl bg-secondary text-foreground flex items-center justify-center">
               <Wallet className="w-4 h-4" />
             </div>
           </div>
           <p
             className={`text-2xl font-semibold font-mono tabular-nums ${
-              stats.balance >= 0 ? 'text-[#0F5132]' : 'text-[#B91C1C]'
+              stats.balance >= 0 ? 'text-foreground' : 'text-[#B91C1C]'
             }`}
           >
             {formatMoney(stats.balance, currency)}
           </p>
-          <div className="pt-2 border-t border-white/55 flex justify-between text-xs font-mono text-[#4B5563]">
+          <div className="pt-2 border-t border-border flex justify-between text-xs font-mono text-[#4B5563]">
             <span>
               {bn ? 'আজ' : 'Today'}: {formatMoney(stats.todayBalance, currency)}
             </span>
@@ -412,7 +412,7 @@ export function AccountsView({
               onClick={() => setTab(id)}
               className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 tab === id
-                  ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                  ? 'bg-background text-[#0F172A] shadow-sm'
                   : 'text-[#4B5563] hover:text-[#0F172A]'
               }`}
             >
@@ -468,7 +468,7 @@ export function AccountsView({
           {stats.accountRows.map((row) => {
             const meta = PAYMENT_COLORS[row.method];
             return (
-              <div key={row.method} className="glass-panel glass-enter rounded-2xl p-4 space-y-2">
+              <div key={row.method} className="glass-panel glass-enter rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: meta.color }} />
                   <p className={`text-xs font-semibold ${meta.textClass}`}>
@@ -490,7 +490,7 @@ export function AccountsView({
 
       {/* Transactions Table */}
       {filteredList.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <Wallet className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-sm font-medium text-[#4B5563]">
             {bn ? 'কোনো জমা বা খরচের এন্ট্রি নেই।' : 'No transactions found.'}
@@ -511,11 +511,11 @@ export function AccountsView({
           </button>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{bn ? 'তারিখ' : 'Date'}</th>
                   <th className="py-3 px-4">{bn ? 'ধরন' : 'Type'}</th>
                   <th className="py-3 px-4">{bn ? 'খাত' : 'Category'}</th>
@@ -525,12 +525,12 @@ export function AccountsView({
                   <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {filteredList.map((tx) => {
                   const isRx = tx.type === 'receive';
                   const meta = PAYMENT_COLORS[tx.paymentMethod];
                   return (
-                    <tr key={tx.id} className="hover:bg-white/45 transition-colors">
+                    <tr key={tx.id} className="hover:bg-muted/60 transition-colors">
                       <td className="py-3 px-6 font-mono text-xs text-[#4B5563] whitespace-nowrap">
                         {tx.dateKey}
                       </td>
@@ -573,7 +573,7 @@ export function AccountsView({
                           <button
                             type="button"
                             onClick={() => openEdit(tx)}
-                            className="p-1.5 text-[#4B5563] hover:bg-white/70 rounded-lg"
+                            className="p-1.5 text-[#4B5563] hover:bg-muted/60 rounded-lg"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>

@@ -1,6 +1,20 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Download, FileSpreadsheet, Package, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react';
+import {
+  Box,
+  Download,
+  FileSpreadsheet,
+  Layers,
+  LayoutGrid,
+  List,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 import { Modal } from '../Modal';
+import { Product3DViewerModal, type Product3DTarget } from '../Product3DViewerModal';
 import { ProductExcelImportModal } from '../ProductExcelImportModal';
 import { downloadCsv, formatMoney, formatNumber, sanitizeSku } from '../../lib/format';
 import {
@@ -8,9 +22,11 @@ import {
   HARDWARE_CATALOG_PRESETS,
   HARDWARE_CATEGORIES,
   HARDWARE_UNITS,
+  PIPE_CATALOG_PRESETS,
 } from '../../lib/hardwareCatalog';
+import { getProduct3dImage } from '../../lib/productImages';
 import type { Translations } from '../../lib/i18n';
-import { deleteProduct, saveProduct } from '../../services/inventoryService';
+import { deleteProduct, loadPipeCatalogPack, saveProduct } from '../../services/inventoryService';
 import type { CurrencyCode, InventoryItem, LanguageCode, Product, Shop, Supplier } from '../../types/inventory';
 
 interface ProductsViewProps {
@@ -50,6 +66,9 @@ export function ProductsView({
   const [editing, setEditing] = useState<Product | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loadingPipePack, setLoadingPipePack] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'gallery'>('table');
+  const [active3dProduct, setActive3dProduct] = useState<Product3DTarget | null>(null);
 
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
@@ -79,6 +98,29 @@ export function ProductsView({
     return HARDWARE_CATALOG_PRESETS.filter((p) => !existing.has(p.sku.toUpperCase())).length;
   }, [products]);
 
+  const missingPipeCount = useMemo(() => {
+    const existing = new Set(products.map((p) => p.sku.toUpperCase()));
+    return PIPE_CATALOG_PRESETS.filter((p) => !existing.has(p.sku.toUpperCase())).length;
+  }, [products]);
+
+  const handleLoadPipeCatalog = async () => {
+    if (loadingPipePack || missingPipeCount === 0) return;
+    setLoadingPipePack(true);
+    try {
+      const res = await loadPipeCatalogPack(uid, products, PIPE_CATALOG_PRESETS);
+      onNotify(
+        'success',
+        bn
+          ? `${res.addedProducts}টি HDPE ও uPVC পাইপ পণ্য সফলভাবে যুক্ত হয়েছে।`
+          : `Added ${res.addedProducts} HDPE & uPVC pipe products to your catalog.`,
+      );
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Failed to load pipe catalog.');
+    } finally {
+      setLoadingPipePack(false);
+    }
+  };
+
   const deptSummary = useMemo(() => {
     const map = new Map<string, { count: number; units: number }>();
     products.forEach((p) => {
@@ -107,7 +149,8 @@ export function ProductsView({
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
-        (p.supplierName || '').toLowerCase().includes(q)
+        (p.supplierName || '').toLowerCase().includes(q) ||
+        (p.notes || '').toLowerCase().includes(q)
       );
     });
   }, [products, search, catFilter]);
@@ -234,10 +277,27 @@ export function ProductsView({
                     : `Sync Opening Stock (+${missingHardwareStockCount})`}
             </button>
           )}
+          {missingPipeCount > 0 && (
+            <button
+              type="button"
+              disabled={loadingPipePack}
+              onClick={() => void handleLoadPipeCatalog()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#0369A1] bg-[#E0F2FE]/85 border border-[#7DD3FC] rounded-xl hover:bg-[#BAE6FD] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Layers className="w-4 h-4" />
+              {loadingPipePack
+                ? bn
+                  ? 'যোগ হচ্ছে...'
+                  : 'Loading...'
+                : bn
+                  ? `পাইপ পণ্য লোড (+${missingPipeCount})`
+                  : `Load Pipe Catalog (+${missingPipeCount})`}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setExcelOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#0F5132] bg-[#ECF5F0]/85 border border-[#0F5132]/20 rounded-xl hover:bg-[#D1FAE5] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-foreground bg-secondary border border-border rounded-xl hover:bg-[#D1FAE5] transition-colors whitespace-nowrap shrink-0"
           >
             <FileSpreadsheet className="w-4 h-4" />
             {bn ? 'Excel আপলোড' : 'Import Excel'}
@@ -274,7 +334,7 @@ export function ProductsView({
                 type="button"
                 onClick={() => setCatFilter(active ? 'all' : dept.name)}
                 className={`glass-panel rounded-xl p-3 text-left transition-all ${
-                  active ? 'ring-2 ring-[#0F5132]/40 bg-white/85' : 'hover:bg-white/65'
+                  active ? 'ring-2 ring-ring/30 bg-background' : 'hover:bg-muted/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -324,10 +384,36 @@ export function ProductsView({
             ))}
           </select>
         )}
+        <div className="inline-flex items-center p-1 bg-muted rounded-lg border border-border ml-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('table')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+              viewMode === 'table'
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <List className="w-3.5 h-3.5" />
+            {bn ? 'তালিকা' : 'Table'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('gallery')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+              viewMode === 'gallery'
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            {bn ? '360° গ্যালারি' : '360° Gallery'}
+          </button>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <Package className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">{t.products.emptyTitle}</p>
           <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.products.emptyDesc}</p>
@@ -340,12 +426,115 @@ export function ProductsView({
             {t.products.addProduct}
           </button>
         </div>
+      ) : viewMode === 'gallery' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 glass-3d-stage">
+          {filtered.map((p) => {
+            const qty = stockTotals.get(p.id) || 0;
+            const asset = getProduct3dImage(p.category, p.name);
+            return (
+              <div
+                key={p.id}
+                className="glass-panel glass-3d-card rounded-xl overflow-hidden flex flex-col justify-between"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActive3dProduct({
+                      name: p.name,
+                      sku: p.sku,
+                      category: p.category,
+                      unit: p.unit,
+                      costPrice: p.costPrice,
+                      sellingPrice: p.sellingPrice,
+                      supplierName: p.supplierName,
+                      notes: p.notes,
+                      stockQty: qty,
+                    })
+                  }
+                  className="group relative aspect-square w-full bg-muted overflow-hidden text-left cursor-pointer"
+                >
+                  <img
+                    src={asset.src}
+                    alt={p.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white/85 backdrop-blur-md text-foreground rounded-md border border-white/90 shadow-xs">
+                    <Box className="w-3 h-3" />
+                    360° 5D
+                  </span>
+                </button>
+                <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">
+                      {p.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {p.sku} · {p.category}
+                    </p>
+                    {p.notes && (
+                      <p className="text-[11px] text-muted-foreground truncate" title={p.notes}>
+                        {p.notes}
+                      </p>
+                    )}
+                  </div>
+                  <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold font-mono tabular-nums text-foreground">
+                      {formatMoney(p.sellingPrice, currency)}
+                    </span>
+                    <span
+                      className={`text-xs font-mono tabular-nums ${
+                        qty === 0
+                          ? 'text-[#B91C1C] font-semibold'
+                          : qty <= p.reorderLevel
+                            ? 'text-[#B45309] font-semibold'
+                            : 'text-muted-foreground'
+                      }`}
+                    >
+                      {formatNumber(qty)} {p.unit}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-end gap-1 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActive3dProduct({
+                          name: p.name,
+                          sku: p.sku,
+                          category: p.category,
+                          unit: p.unit,
+                          costPrice: p.costPrice,
+                          sellingPrice: p.sellingPrice,
+                          supplierName: p.supplierName,
+                          notes: p.notes,
+                          stockQty: qty,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium glass-btn-secondary rounded-lg"
+                    >
+                      <Box className="w-3 h-3" />
+                      {bn ? '360° ভিউ' : '360° View'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(p)}
+                      aria-label={`Edit ${p.name}`}
+                      className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-lg transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{t.products.name}</th>
                   <th className="py-3 px-4">{t.products.sku}</th>
                   <th className="py-3 px-4">{t.products.category}</th>
@@ -356,20 +545,57 @@ export function ProductsView({
                   <th className="py-3 px-6 text-right">{t.common.actions}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {filtered.map((p) => {
                   const qty = stockTotals.get(p.id) || 0;
                   const marginPct =
                     p.sellingPrice > 0
                       ? Math.round(((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100)
                       : 0;
+                  const asset = getProduct3dImage(p.category, p.name);
                   return (
-                    <tr key={p.id} className="hover:bg-white/45 transition-colors">
+                    <tr key={p.id} className="hover:bg-muted/60 transition-colors">
                       <td className="py-3 px-6">
-                        <p className="font-medium text-[#111827]">{p.name}</p>
-                        {p.supplierName && (
-                          <p className="text-xs text-[#6B7280]">{p.supplierName}</p>
-                        )}
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActive3dProduct({
+                                name: p.name,
+                                sku: p.sku,
+                                category: p.category,
+                                unit: p.unit,
+                                costPrice: p.costPrice,
+                                sellingPrice: p.sellingPrice,
+                                supplierName: p.supplierName,
+                                notes: p.notes,
+                                stockQty: qty,
+                              })
+                            }
+                            aria-label={`Open 3D view for ${p.name}`}
+                            className={`relative w-10 h-10 rounded-lg overflow-hidden border border-border bg-muted shrink-0 group cursor-pointer ${
+                              asset.tintClass ? `ring-2 ${asset.tintClass}` : ''
+                            }`}
+                          >
+                            <img
+                              src={asset.src}
+                              alt={p.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-110"
+                            />
+                          </button>
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#111827]">{p.name}</p>
+                            {p.supplierName && (
+                              <p className="text-xs text-[#6B7280]">{p.supplierName}</p>
+                            )}
+                            {p.notes && (
+                              <p className="text-[11px] text-[#64748B] truncate max-w-[260px]" title={p.notes}>
+                                {p.notes}
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-[#4B5563] whitespace-nowrap">
                         {p.sku}
@@ -408,6 +634,27 @@ export function ProductsView({
                       </td>
                       <td className="py-3 px-6 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActive3dProduct({
+                                name: p.name,
+                                sku: p.sku,
+                                category: p.category,
+                                unit: p.unit,
+                                costPrice: p.costPrice,
+                                sellingPrice: p.sellingPrice,
+                                supplierName: p.supplierName,
+                                notes: p.notes,
+                                stockQty: qty,
+                              })
+                            }
+                            aria-label={`360° 5D live view ${p.name}`}
+                            title={bn ? '360° / 5D লাইভ ভিউ' : '360° / 5D Live View'}
+                            className="p-1.5 text-[#4B5563] hover:text-foreground hover:bg-muted/60 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Box className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEdit(p)}
@@ -624,6 +871,13 @@ export function ProductsView({
         currency={currency}
         language={language}
         onNotify={onNotify}
+      />
+
+      <Product3DViewerModal
+        product={active3dProduct}
+        onClose={() => setActive3dProduct(null)}
+        currency={currency}
+        language={language}
       />
     </div>
   );

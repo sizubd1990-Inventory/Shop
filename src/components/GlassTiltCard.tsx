@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type PointerEventHandler } from 'react';
+import { useRef, type PointerEventHandler, type ReactNode } from 'react';
 
 interface GlassTiltCardProps {
   children: ReactNode;
@@ -6,6 +6,9 @@ interface GlassTiltCardProps {
   maxTilt?: number;
 }
 
+/**
+ * Interactive 3D perspective tilt wrapper with soft glare highlight.
+ */
 export function GlassTiltCard({
   children,
   className = '',

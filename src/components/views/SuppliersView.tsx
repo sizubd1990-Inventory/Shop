@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
+  Box,
   Building2,
   Eye,
   MapPin,
@@ -14,6 +15,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Modal } from '../Modal';
+import { Product3DViewerModal, type Product3DTarget } from '../Product3DViewerModal';
 import type { Translations } from '../../lib/i18n';
 import { formatMoney, formatNumber, sanitizeSku } from '../../lib/format';
 import {
@@ -21,6 +23,7 @@ import {
   HARDWARE_CATEGORIES,
   HARDWARE_UNITS,
 } from '../../lib/hardwareCatalog';
+import { getProduct3dImage } from '../../lib/productImages';
 import {
   adjustStock,
   deleteSupplier,
@@ -93,6 +96,7 @@ export function SuppliersView({
 
   // Supplied Products detail modal
   const [activeCompanyKey, setActiveCompanyKey] = useState<string | null>(null);
+  const [active3dProduct, setActive3dProduct] = useState<Product3DTarget | null>(null);
 
   // Add Product under Supplier modal
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -440,7 +444,7 @@ export function SuppliersView({
     return (
       <div
         key={company.key}
-        className="glass-panel glass-3d-card glass-enter rounded-2xl p-5 flex flex-col justify-between gap-4"
+        className="glass-panel glass-3d-card glass-enter rounded-lg p-5 flex flex-col justify-between gap-4"
       >
         <div className="space-y-3">
           {/* Header */}
@@ -448,7 +452,7 @@ export function SuppliersView({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-white/70"
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-border"
                   style={{ backgroundColor: `${accent}1A`, color: accent }}
                 >
                   <Building2 className="w-4 h-4" />
@@ -476,7 +480,7 @@ export function SuppliersView({
                   type="button"
                   onClick={() => openEdit(company.supplier!)}
                   aria-label={`Edit ${company.name}`}
-                  className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:bg-white/60 rounded-lg transition-colors"
+                  className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:bg-muted/60 rounded-lg transition-colors"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                 </button>
@@ -540,7 +544,7 @@ export function SuppliersView({
           )}
 
           {/* KPI row */}
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/55">
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border">
             <div className="glass-panel-subtle rounded-xl px-2.5 py-2">
               <p className="text-[11px] text-[#64748B]">{bn ? 'পণ্য (SKU)' : 'Products'}</p>
               <p className="text-sm font-semibold text-[#0F172A] tabular-nums">
@@ -555,7 +559,7 @@ export function SuppliersView({
             </div>
             <div className="glass-panel-subtle rounded-xl px-2.5 py-2">
               <p className="text-[11px] text-[#64748B]">{bn ? 'স্টক মূল্য' : 'Cost Value'}</p>
-              <p className="text-xs font-semibold text-[#0F5132] tabular-nums truncate">
+              <p className="text-xs font-semibold text-foreground tabular-nums truncate">
                 {formatMoney(company.totalCostValue, currency)}
               </p>
             </div>
@@ -577,7 +581,7 @@ export function SuppliersView({
                   return (
                     <li
                       key={p.id}
-                      className="flex items-center justify-between gap-2 text-xs text-[#334155] bg-white/40 rounded-lg px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 text-xs text-[#334155] bg-muted/60 rounded-lg px-2.5 py-1.5"
                     >
                       <span className="truncate font-medium">{p.name}</span>
                       <span
@@ -586,7 +590,7 @@ export function SuppliersView({
                             ? 'text-[#B91C1C]'
                             : qty <= p.reorderLevel
                               ? 'text-[#B45309]'
-                              : 'text-[#0F5132]'
+                              : 'text-foreground'
                         }`}
                       >
                         {formatNumber(qty)} {p.unit}
@@ -605,7 +609,7 @@ export function SuppliersView({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2 pt-2 border-t border-white/55">
+        <div className="flex items-center gap-2 pt-2 border-t border-border">
           <button
             type="button"
             onClick={() => setActiveCompanyKey(company.key)}
@@ -663,34 +667,34 @@ export function SuppliersView({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-panel rounded-2xl p-4">
+        <div className="glass-panel rounded-lg p-4">
           <p className="text-xs font-medium text-[#64748B]">{bn ? 'সাপ্লায়ার কোম্পানি' : 'Supplier Companies'}</p>
           <p className="text-2xl font-semibold font-display text-[#0F172A] mt-1 tabular-nums">
             {formatNumber(summary.companies)}
           </p>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
+        <div className="glass-panel rounded-lg p-4">
           <p className="text-xs font-medium text-[#64748B]">{bn ? 'সরবরাহকৃত পণ্য (SKU)' : 'Supplied SKUs'}</p>
           <p className="text-2xl font-semibold font-display text-[#0F172A] mt-1 tabular-nums">
             {formatNumber(summary.skus)}
           </p>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
+        <div className="glass-panel rounded-lg p-4">
           <p className="text-xs font-medium text-[#64748B]">{bn ? 'মোট স্টক ইউনিট' : 'Total Stock Units'}</p>
           <p className="text-2xl font-semibold font-display text-[#0F172A] mt-1 tabular-nums">
             {formatNumber(summary.units)}
           </p>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
+        <div className="glass-panel rounded-lg p-4">
           <p className="text-xs font-medium text-[#64748B]">{bn ? 'মোট স্টক মূল্য (ক্রয়)' : 'Stock Cost Value'}</p>
-          <p className="text-xl sm:text-2xl font-semibold font-display text-[#0F5132] mt-1 tabular-nums truncate">
+          <p className="text-xl sm:text-2xl font-semibold font-display text-foreground mt-1 tabular-nums truncate">
             {formatMoney(summary.value, currency)}
           </p>
         </div>
       </div>
 
       {/* Search & Category Filter */}
-      <div className="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
+      <div className="glass-panel rounded-lg p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -722,7 +726,7 @@ export function SuppliersView({
 
       {/* Empty state if zero companies */}
       {registeredCompanies.length === 0 && unregisteredCompanies.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <Truck className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'এখনো কোনো সাপ্লায়ার কোম্পানি নেই' : t.suppliers.emptyTitle}
@@ -770,7 +774,7 @@ export function SuppliersView({
           )}
 
           {filteredRegistered.length === 0 && filteredUnregistered.length === 0 && (
-            <div className="glass-panel rounded-2xl p-8 text-center text-sm text-[#64748B]">
+            <div className="glass-panel rounded-lg p-8 text-center text-sm text-[#64748B]">
               {bn
                 ? 'এই অনুসন্ধানের সাথে মিলে এমন কোনো কোম্পানি বা পণ্য পাওয়া যায়নি।'
                 : 'No supplier companies or products matched your search.'}
@@ -797,7 +801,7 @@ export function SuppliersView({
             <div className="flex flex-wrap items-center justify-between gap-3 glass-panel-subtle rounded-xl p-3.5">
               <div className="space-y-0.5 text-xs text-[#4B5563]">
                 {activeCompany.category && (
-                  <p className="font-medium text-[#0F5132]">{activeCompany.category}</p>
+                  <p className="font-medium text-foreground">{activeCompany.category}</p>
                 )}
                 <p>
                   {activeCompany.contactPerson || (bn ? 'কন্টাক্ট দেওয়া হয়নি' : 'No contact person')}
@@ -845,10 +849,10 @@ export function SuppliersView({
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto border border-white/55 rounded-xl">
+              <div className="overflow-x-auto border border-border rounded-xl">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                    <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                       <th className="py-2.5 px-4">{bn ? 'পণ্যের নাম' : 'Product'}</th>
                       <th className="py-2.5 px-3">SKU</th>
                       <th className="py-2.5 px-3">{bn ? 'ক্যাটাগরি' : 'Category'}</th>
@@ -858,16 +862,47 @@ export function SuppliersView({
                       <th className="py-2.5 px-4 text-right">{bn ? 'স্টক' : 'Stock'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/45">
+                  <tbody className="divide-y divide-border">
                     {activeCompany.suppliedProducts.map((p) => {
                       const qty = stockByProduct.get(p.id) || 0;
                       const margin =
                         p.sellingPrice > 0
                           ? (((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100).toFixed(1)
                           : '0.0';
+                      const asset = getProduct3dImage(p.category, p.name);
                       return (
-                        <tr key={p.id} className="hover:bg-white/40 transition-colors">
-                          <td className="py-2.5 px-4 font-medium text-[#0F172A]">{p.name}</td>
+                        <tr key={p.id} className="hover:bg-muted/60 transition-colors">
+                          <td className="py-2.5 px-4 font-medium text-[#0F172A]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActive3dProduct({
+                                  name: p.name,
+                                  sku: p.sku,
+                                  category: p.category,
+                                  unit: p.unit,
+                                  costPrice: p.costPrice,
+                                  sellingPrice: p.sellingPrice,
+                                  supplierName: p.supplierName || activeCompany.name,
+                                  notes: p.notes,
+                                  stockQty: qty,
+                                })
+                              }
+                              title={bn ? '360° / 5D লাইভ ভিউ' : '360° / 5D Live View'}
+                              className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
+                            >
+                              <span className="w-8 h-8 rounded-md overflow-hidden border border-border bg-muted shrink-0">
+                                <img
+                                  src={asset.src}
+                                  alt={p.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover group-hover:scale-110 transition-transform"
+                                />
+                              </span>
+                              <span className="group-hover:underline">{p.name}</span>
+                              <Box className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                            </button>
+                          </td>
                           <td className="py-2.5 px-3 font-mono text-xs text-[#4B5563] whitespace-nowrap">
                             {p.sku}
                           </td>
@@ -880,7 +915,7 @@ export function SuppliersView({
                           <td className="py-2.5 px-3 text-right font-mono text-xs tabular-nums font-medium">
                             {formatMoney(p.sellingPrice, currency)}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-xs tabular-nums text-[#0F5132]">
+                          <td className="py-2.5 px-3 text-right font-mono text-xs tabular-nums text-foreground">
                             {margin}%
                           </td>
                           <td
@@ -889,7 +924,7 @@ export function SuppliersView({
                                 ? 'text-[#B91C1C]'
                                 : qty <= p.reorderLevel
                                   ? 'text-[#B45309]'
-                                  : 'text-[#0F5132]'
+                                  : 'text-foreground'
                             }`}
                           >
                             {formatNumber(qty)} {p.unit}
@@ -1253,6 +1288,13 @@ export function SuppliersView({
           </div>
         </form>
       </Modal>
+
+      <Product3DViewerModal
+        product={active3dProduct}
+        onClose={() => setActive3dProduct(null)}
+        currency={currency}
+        language={language}
+      />
     </div>
   );
 }

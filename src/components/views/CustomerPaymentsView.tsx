@@ -435,7 +435,7 @@ export function CustomerPaymentsView({
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#64748B]">{bn ? 'মোট কাস্টমার' : 'Customers'}</p>
             <ContactRound className="w-4 h-4 text-[#6D28D9]" />
@@ -448,7 +448,7 @@ export function CustomerPaymentsView({
           </p>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#1D4ED8]">{bn ? 'মোট পণ্য বিক্রয়' : 'Total Sold'}</p>
             <ReceiptText className="w-4 h-4 text-[#1D4ED8]" />
@@ -458,7 +458,7 @@ export function CustomerPaymentsView({
           </p>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#15803D]">{bn ? 'মোট জমা (Paid)' : 'Total Received'}</p>
             <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
@@ -468,7 +468,7 @@ export function CustomerPaymentsView({
           </p>
         </div>
 
-        <div className="glass-panel glass-3d-card glass-enter rounded-2xl p-5">
+        <div className="glass-panel glass-3d-card glass-enter rounded-lg p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#B91C1C]">{bn ? 'মোট বাকি (Due)' : 'Total Due'}</p>
             <AlertCircle className="w-4 h-4 text-[#B91C1C]" />
@@ -480,7 +480,7 @@ export function CustomerPaymentsView({
       </div>
 
       {/* Filters */}
-      <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="glass-panel rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -508,7 +508,7 @@ export function CustomerPaymentsView({
               onClick={() => setStatusFilter(id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
                 statusFilter === id
-                  ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                  ? 'bg-background text-[#0F172A] shadow-sm'
                   : 'text-[#4B5563] hover:text-[#0F172A]'
               }`}
             >
@@ -520,7 +520,7 @@ export function CustomerPaymentsView({
 
       {/* Report Table */}
       {filtered.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <ArrowDownLeft className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">
             {bn ? 'কোনো কাস্টমার পেমেন্ট তথ্য পাওয়া যায়নি' : 'No customer payment records found'}
@@ -540,11 +540,11 @@ export function CustomerPaymentsView({
           </button>
         </div>
       ) : (
-        <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+        <div className="glass-panel glass-enter rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                   <th className="py-3 px-6">{bn ? 'কাস্টমার' : 'Customer'}</th>
                   <th className="py-3 px-3 text-center">{bn ? 'বিল' : 'Invoices'}</th>
                   <th className="py-3 px-4 text-right">{bn ? 'মোট বিক্রয়' : 'Total Sold'}</th>
@@ -554,9 +554,9 @@ export function CustomerPaymentsView({
                   <th className="py-3 px-6 text-right print:hidden">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/45">
+              <tbody className="divide-y divide-border">
                 {filtered.map((r) => (
-                  <tr key={r.key} className="hover:bg-white/45 transition-colors">
+                  <tr key={r.key} className="hover:bg-muted/60 transition-colors">
                     <td className="py-3 px-6">
                       <p className="font-semibold text-[#0F172A]">{r.name}</p>
                       <p className="text-xs text-[#64748B]">
@@ -623,7 +623,7 @@ export function CustomerPaymentsView({
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t border-white/65 glass-table-head font-semibold text-xs text-[#0F172A]">
+                <tr className="border-t border-border glass-table-head font-semibold text-xs text-[#0F172A]">
                   <td className="py-3 px-6">{bn ? 'মোট' : 'Total'}</td>
                   <td className="py-3 px-3 text-center font-mono">
                     {formatNumber(filtered.reduce((s, r) => s + r.invoicesCount, 0))}
@@ -696,7 +696,7 @@ export function CustomerPaymentsView({
                   type="button"
                   onClick={() => setDetailTab('sales')}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
-                    detailTab === 'sales' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
+                    detailTab === 'sales' ? 'bg-background text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
                   }`}
                 >
                   {bn ? 'বিক্রয় বিল' : 'Invoices'} ({activeRow.invoices.length})
@@ -705,7 +705,7 @@ export function CustomerPaymentsView({
                   type="button"
                   onClick={() => setDetailTab('payments')}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
-                    detailTab === 'payments' ? 'bg-white/90 text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
+                    detailTab === 'payments' ? 'bg-background text-[#0F172A] shadow-sm' : 'text-[#4B5563]'
                   }`}
                 >
                   {bn ? 'পেমেন্ট তালিকা' : 'Payments'} ({activeRow.payments.length})
@@ -733,10 +733,10 @@ export function CustomerPaymentsView({
                       : 'No completed invoices found.'}
                 </p>
               ) : (
-                <div className="overflow-x-auto border border-white/55 rounded-xl">
+                <div className="overflow-x-auto border border-border rounded-xl">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-white/55 glass-table-head text-left font-medium text-[#6B7280]">
+                      <tr className="border-b border-border glass-table-head text-left font-medium text-[#6B7280]">
                         <th className="py-2.5 px-3">{bn ? 'তারিখ' : 'Date'}</th>
                         <th className="py-2.5 px-3">{bn ? 'ইনভয়েস' : 'Invoice'}</th>
                         <th className="py-2.5 px-3">{bn ? 'দোকান' : 'Shop'}</th>
@@ -745,7 +745,7 @@ export function CustomerPaymentsView({
                         <th className="py-2.5 px-3 text-right">{bn ? 'বাকি' : 'Due'}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/45">
+                    <tbody className="divide-y divide-border">
                       {activeRow.invoices.map((inv) => {
                         const paid =
                           inv.paidAmount !== undefined
@@ -786,10 +786,10 @@ export function CustomerPaymentsView({
                 {bn ? 'এখনো কোনো পেমেন্ট এন্ট্রি নেই।' : 'No payment entries found for this customer.'}
               </p>
             ) : (
-              <div className="overflow-x-auto border border-white/55 rounded-xl">
+              <div className="overflow-x-auto border border-border rounded-xl">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-white/55 glass-table-head text-left font-medium text-[#6B7280]">
+                    <tr className="border-b border-border glass-table-head text-left font-medium text-[#6B7280]">
                       <th className="py-2.5 px-3">{bn ? 'তারিখ' : 'Date'}</th>
                       <th className="py-2.5 px-3">{bn ? 'খাত' : 'Category'}</th>
                       <th className="py-2.5 px-3">{bn ? 'মাধ্যম' : 'Method'}</th>
@@ -798,7 +798,7 @@ export function CustomerPaymentsView({
                       <th className="py-2.5 px-3 text-right">{bn ? 'অ্যাকশন' : 'Action'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/45">
+                  <tbody className="divide-y divide-border">
                     {activeRow.payments.map((tx) => {
                       const meta = PAYMENT_COLORS[tx.paymentMethod];
                       return (

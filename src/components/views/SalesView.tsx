@@ -668,7 +668,7 @@ export function SalesView({
       </div>
 
       {scopedSales.length === 0 ? (
-        <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+        <div className="glass-panel glass-enter rounded-lg p-10 text-center">
           <ReceiptText className="w-8 h-8 text-[#9CA3AF] mx-auto mb-3" />
           <p className="text-base font-semibold font-display text-[#111827]">{t.sales.emptyTitle}</p>
           <p className="text-sm text-[#6B7280] mt-1 max-w-md mx-auto">{t.sales.emptyDesc}</p>
@@ -693,7 +693,7 @@ export function SalesView({
                 onClick={() => setActiveTab('invoices')}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'invoices'
-                    ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                    ? 'bg-background text-[#0F172A] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#111827]'
                 }`}
               >
@@ -704,7 +704,7 @@ export function SalesView({
                 onClick={() => setActiveTab('drafts')}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'drafts'
-                    ? 'bg-white/90 text-[#6D28D9] shadow-sm'
+                    ? 'bg-background text-[#6D28D9] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#111827]'
                 }`}
               >
@@ -716,7 +716,7 @@ export function SalesView({
                 onClick={() => setActiveTab('daily')}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'daily'
-                    ? 'bg-white/90 text-[#1D4ED8] shadow-sm'
+                    ? 'bg-background text-[#1D4ED8] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#111827]'
                 }`}
               >
@@ -727,7 +727,7 @@ export function SalesView({
                 onClick={() => setActiveTab('due')}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'due'
-                    ? 'bg-white/90 text-[#B45309] shadow-sm'
+                    ? 'bg-background text-[#B45309] shadow-sm'
                     : 'text-[#4B5563] hover:text-[#111827]'
                 }`}
               >
@@ -786,20 +786,20 @@ export function SalesView({
           {/* TAB 1: INVOICES */}
           {activeTab === 'invoices' && (
             <>
-              <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-                <div className="p-4 border-b lg:border-b-0 border-white/55">
+              <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-lg overflow-hidden">
+                <div className="p-4 border-b lg:border-b-0 border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট বিক্রয়' : 'Total revenue'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
                     {formatMoney(salesSummary.totalRevenue, currency)}
                   </p>
                 </div>
-                <div className="p-4 border-b lg:border-b-0 border-l border-white/55">
+                <div className="p-4 border-b lg:border-b-0 border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'আজকের বিক্রয়' : 'Today'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#15803D]">
                     {formatMoney(salesSummary.todayRevenue, currency)}
                   </p>
                 </div>
-                <div className="p-4 lg:border-l border-white/55">
+                <div className="p-4 lg:border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট আদায়' : 'Collected'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
                     {formatMoney(salesSummary.totalCollected, currency)}
@@ -808,7 +808,7 @@ export function SalesView({
                 <button
                   type="button"
                   onClick={() => setActiveTab('due')}
-                  className="p-4 text-left border-l border-white/55 hover:bg-[#FFFBEB]/60 transition-colors"
+                  className="p-4 text-left border-l border-border hover:bg-[#FFFBEB]/60 transition-colors"
                 >
                   <p className="text-xs text-[#6B7280]">{bn ? 'বাকি (Due)' : 'Due amount'}</p>
                   <p
@@ -821,11 +821,11 @@ export function SalesView({
                 </button>
               </div>
 
-              <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
+              <div className="glass-panel glass-enter rounded-lg overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                      <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                         <th className="py-3 px-6">{t.sales.invoice}</th>
                         <th className="py-3 px-4">{t.sales.date}</th>
                         <th className="py-3 px-4">{t.inventory.shop}</th>
@@ -837,7 +837,7 @@ export function SalesView({
                         <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Action'}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/45">
+                    <tbody className="divide-y divide-border">
                       {filteredInvoices.map((sale) => {
                         const paid = getSalePaid(sale);
                         const due = getSaleDue(sale);
@@ -845,9 +845,9 @@ export function SalesView({
                           <tr
                             key={sale.id}
                             onClick={() => void openInvoice(sale)}
-                            className="hover:bg-white/45 cursor-pointer transition-colors"
+                            className="hover:bg-muted/60 cursor-pointer transition-colors"
                           >
-                            <td className="py-3 px-6 font-mono text-xs font-medium text-[#0F5132] whitespace-nowrap">
+                            <td className="py-3 px-6 font-mono text-xs font-medium text-foreground whitespace-nowrap">
                               {sale.invoiceNo}
                             </td>
                             <td className="py-3 px-4 text-xs font-mono tabular-nums text-[#6B7280] whitespace-nowrap">
@@ -894,7 +894,7 @@ export function SalesView({
                                 <button
                                   type="button"
                                   onClick={() => openCollectModal(sale)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-lg hover:bg-[#D1FAE5] transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-foreground bg-secondary border border-border rounded-lg hover:bg-[#D1FAE5] transition-colors"
                                 >
                                   <Banknote className="w-3.5 h-3.5" />
                                   {bn ? 'বাকি আদায়' : 'Collect'}
@@ -921,8 +921,8 @@ export function SalesView({
 
           {/* TAB 2: DRAFT INVOICES */}
           {activeTab === 'drafts' && (
-            <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-white/55 flex items-center justify-between gap-2">
+            <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+              <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold font-display text-[#111827]">
                     {bn ? 'খসড়া ইনভয়েস তালিকা' : 'Draft invoices'}
@@ -945,7 +945,7 @@ export function SalesView({
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                      <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                         <th className="py-3 px-6">{t.sales.invoice}</th>
                         <th className="py-3 px-4">{t.sales.date}</th>
                         <th className="py-3 px-4">{t.inventory.shop}</th>
@@ -955,12 +955,12 @@ export function SalesView({
                         <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Actions'}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/45">
+                    <tbody className="divide-y divide-border">
                       {draftSales.map((sale) => (
                         <tr
                           key={sale.id}
                           onClick={() => void openInvoice(sale)}
-                          className="hover:bg-white/45 cursor-pointer"
+                          className="hover:bg-muted/60 cursor-pointer"
                         >
                           <td className="py-3 px-6 font-mono text-xs font-medium text-[#6D28D9] whitespace-nowrap">
                             {sale.invoiceNo}
@@ -989,7 +989,7 @@ export function SalesView({
                                 type="button"
                                 disabled={actingId === sale.id}
                                 onClick={() => void handleFinalizeDraft(sale)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-lg hover:bg-[#D1FAE5] disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-foreground bg-secondary border border-border rounded-lg hover:bg-[#D1FAE5] disabled:opacity-50"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 {bn ? 'ফাইনাল করুন' : 'Finalize'}
@@ -1017,20 +1017,20 @@ export function SalesView({
           {/* TAB 3: DAILY SALES REPORT */}
           {activeTab === 'daily' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-                <div className="p-4 border-b lg:border-b-0 border-white/55">
+              <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-lg overflow-hidden">
+                <div className="p-4 border-b lg:border-b-0 border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট বিক্রয়' : 'Total sales'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
                     {formatMoney(dailyReport.totalSales, currency)}
                   </p>
                 </div>
-                <div className="p-4 border-b lg:border-b-0 border-l border-white/55">
+                <div className="p-4 border-b lg:border-b-0 border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'নগদ / পরিশোধিত' : 'Paid collected'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#15803D]">
                     {formatMoney(dailyReport.totalPaid, currency)}
                   </p>
                 </div>
-                <div className="p-4 lg:border-l border-white/55">
+                <div className="p-4 lg:border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'বাকি (Due)' : 'Due sales'}</p>
                   <p
                     className={`mt-1 text-xl font-semibold font-mono tabular-nums ${
@@ -1040,7 +1040,7 @@ export function SalesView({
                     {formatMoney(dailyReport.totalDue, currency)}
                   </p>
                 </div>
-                <div className="p-4 border-l border-white/55">
+                <div className="p-4 border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট ইনভয়েস' : 'Invoices'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
                     {formatNumber(dailyReport.totalInvoices)}
@@ -1049,7 +1049,7 @@ export function SalesView({
               </div>
 
               {dailyReport.chartRows.length > 0 && (
-                <div className="glass-panel glass-enter rounded-2xl p-6">
+                <div className="glass-panel glass-enter rounded-lg p-6">
                   <h2 className="text-sm font-semibold font-display text-[#111827] mb-4">
                     {bn ? 'দৈনিক পরিশোধিত বনাম বাকি' : 'Daily paid vs due'}
                   </h2>
@@ -1075,11 +1075,11 @@ export function SalesView({
                             name === 'paid' ? (bn ? 'পরিশোধিত' : 'Paid') : bn ? 'বাকি' : 'Due',
                           ]}
                           contentStyle={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                            backgroundColor: '#ffffff',
                             backdropFilter: 'blur(16px)',
-                            border: '1px solid rgba(255, 255, 255, 0.9)',
-                            borderRadius: '12px',
-                            boxShadow: '0 12px 28px -10px rgba(15, 35, 52, 0.18)',
+                            border: '1px solid #e4e4e7',
+                            borderRadius: '8px',
+                            boxShadow: '0 4px 12px -2px rgba(0, 0, 0, 0.08)',
                             fontSize: '12px',
                           }}
                         />
@@ -1097,8 +1097,8 @@ export function SalesView({
                 </div>
               )}
 
-              <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-white/55">
+              <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+                <div className="px-6 py-4 border-b border-border">
                   <h2 className="text-sm font-semibold font-display text-[#111827]">
                     {bn ? 'তারিখ অনুযায়ী বিক্রয় হিসাব' : 'Daily breakdown'}
                   </h2>
@@ -1111,7 +1111,7 @@ export function SalesView({
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                        <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                           <th className="py-3 px-6">{t.sales.date}</th>
                           <th className="py-3 px-4 text-right">{bn ? 'ইনভয়েস' : 'Invoices'}</th>
                           <th className="py-3 px-4 text-right">{t.common.units}</th>
@@ -1120,7 +1120,7 @@ export function SalesView({
                           <th className="py-3 px-6 text-right">{t.common.total}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/45">
+                      <tbody className="divide-y divide-border">
                         {dailyReport.rows.map((row) => (
                           <tr
                             key={row.dateKey}
@@ -1128,7 +1128,7 @@ export function SalesView({
                               row.dateKey !== 'Pending' &&
                               setSelectedDate(selectedDate === row.dateKey ? '' : row.dateKey)
                             }
-                            className={`hover:bg-white/45 transition-colors ${
+                            className={`hover:bg-muted/60 transition-colors ${
                               row.dateKey !== 'Pending' ? 'cursor-pointer' : ''
                             } ${selectedDate === row.dateKey ? 'bg-[#EFF6FF]/70' : ''}`}
                           >
@@ -1163,22 +1163,22 @@ export function SalesView({
               </div>
 
               {selectedDate && dailyReport.dayInvoices.length > 0 && (
-                <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-                  <div className="px-6 py-4 border-b border-white/55">
+                <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+                  <div className="px-6 py-4 border-b border-border">
                     <h2 className="text-sm font-semibold font-display text-[#111827]">
                       {selectedDate} · {bn ? 'ইনভয়েস তালিকা' : 'Invoices'}
                     </h2>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <tbody className="divide-y divide-white/45">
+                      <tbody className="divide-y divide-border">
                         {dailyReport.dayInvoices.map((sale) => (
                           <tr
                             key={sale.id}
                             onClick={() => void openInvoice(sale)}
-                            className="hover:bg-white/45 cursor-pointer"
+                            className="hover:bg-muted/60 cursor-pointer"
                           >
-                            <td className="py-2.5 px-6 font-mono text-xs font-medium text-[#0F5132]">
+                            <td className="py-2.5 px-6 font-mono text-xs font-medium text-foreground">
                               {sale.invoiceNo}
                             </td>
                             <td className="py-2.5 px-4 text-xs text-[#4B5563]">
@@ -1210,8 +1210,8 @@ export function SalesView({
           {/* TAB 4: SALES DUE REPORT */}
           {activeTab === 'due' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-2xl overflow-hidden">
-                <div className="p-4 border-b lg:border-b-0 border-white/55">
+              <div className="grid grid-cols-2 lg:grid-cols-4 glass-panel glass-enter rounded-lg overflow-hidden">
+                <div className="p-4 border-b lg:border-b-0 border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'মোট বাকি (Due)' : 'Total due'}</p>
                   <p
                     className={`mt-1 text-xl font-semibold font-mono tabular-nums ${
@@ -1221,19 +1221,19 @@ export function SalesView({
                     {formatMoney(dueReport.totalDue, currency)}
                   </p>
                 </div>
-                <div className="p-4 border-b lg:border-b-0 border-l border-white/55">
+                <div className="p-4 border-b lg:border-b-0 border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'বাকি ইনভয়েস' : 'Due invoices'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#B45309]">
                     {formatNumber(dueReport.dueInvoices.length)}
                   </p>
                 </div>
-                <div className="p-4 lg:border-l border-white/55">
+                <div className="p-4 lg:border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'বাকি ক্রেতা' : 'Due customers'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#6D28D9]">
                     {formatNumber(dueReport.dueCustomers.length)}
                   </p>
                 </div>
-                <div className="p-4 border-l border-white/55">
+                <div className="p-4 border-l border-border">
                   <p className="text-xs text-[#6B7280]">{bn ? 'সর্বোচ্চ বাকি' : 'Highest due'}</p>
                   <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#BE123C]">
                     {formatMoney(dueReport.highestDue, currency)}
@@ -1242,7 +1242,7 @@ export function SalesView({
               </div>
 
               {dueReport.dueInvoices.length === 0 ? (
-                <div className="glass-panel glass-enter rounded-2xl p-10 text-center">
+                <div className="glass-panel glass-enter rounded-lg p-10 text-center">
                   <p className="text-sm font-medium text-[#15803D]">
                     {bn ? 'কোনো বাকি বিক্রয় নেই।' : 'No due sales found.'}
                   </p>
@@ -1250,8 +1250,8 @@ export function SalesView({
               ) : (
                 <>
                   {/* Customer Due Summary */}
-                  <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-                    <div className="px-6 py-4 border-b border-white/55">
+                  <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+                    <div className="px-6 py-4 border-b border-border">
                       <h2 className="text-sm font-semibold font-display text-[#111827]">
                         {bn ? 'ক্রেতা অনুযায়ী বাকি হিসাব' : 'Customer due summary'}
                       </h2>
@@ -1259,7 +1259,7 @@ export function SalesView({
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                          <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                             <th className="py-3 px-6">{t.sales.customer}</th>
                             <th className="py-3 px-4">{t.inventory.shop}</th>
                             <th className="py-3 px-4">{bn ? 'সর্বশেষ তারিখ' : 'Last date'}</th>
@@ -1268,7 +1268,7 @@ export function SalesView({
                             <th className="py-3 px-6 text-right">{bn ? 'মোট বাকি' : 'Total due'}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/45">
+                        <tbody className="divide-y divide-border">
                           {dueReport.dueCustomers.map((row) => (
                             <tr key={row.customer} className="hover:bg-[#FFFBEB]/50">
                               <td className="py-3 px-6 font-medium text-[#111827]">{row.customer}</td>
@@ -1295,8 +1295,8 @@ export function SalesView({
                   </div>
 
                   {/* All Due Invoices with Collect Action */}
-                  <div className="glass-panel glass-enter rounded-2xl overflow-hidden">
-                    <div className="px-6 py-4 border-b border-white/55">
+                  <div className="glass-panel glass-enter rounded-lg overflow-hidden">
+                    <div className="px-6 py-4 border-b border-border">
                       <h2 className="text-sm font-semibold font-display text-[#111827]">
                         {bn ? 'সব বাকি ইনভয়েস' : 'Due invoices'}
                       </h2>
@@ -1304,7 +1304,7 @@ export function SalesView({
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="border-b border-white/55 glass-table-head text-left text-xs font-medium text-[#6B7280]">
+                          <tr className="border-b border-border glass-table-head text-left text-xs font-medium text-[#6B7280]">
                             <th className="py-3 px-6">{t.sales.invoice}</th>
                             <th className="py-3 px-4">{t.sales.date}</th>
                             <th className="py-3 px-4">{t.inventory.shop}</th>
@@ -1315,7 +1315,7 @@ export function SalesView({
                             <th className="py-3 px-6 text-right">{bn ? 'অ্যাকশন' : 'Action'}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/45">
+                        <tbody className="divide-y divide-border">
                           {dueReport.dueInvoices.map((sale) => (
                             <tr
                               key={sale.id}
@@ -1353,7 +1353,7 @@ export function SalesView({
                                 <button
                                   type="button"
                                   onClick={() => openCollectModal(sale)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-lg hover:bg-[#D1FAE5]"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-foreground bg-secondary border border-border rounded-lg hover:bg-[#D1FAE5]"
                                 >
                                   <Banknote className="w-3.5 h-3.5" />
                                   {bn ? 'আদায়' : 'Collect'}
@@ -1444,13 +1444,13 @@ export function SalesView({
           )}
 
           {/* Line Items */}
-          <div className="border-t border-white/55 pt-4 space-y-3">
+          <div className="border-t border-border pt-4 space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-[#374151]">{t.sales.items}</p>
               <button
                 type="button"
                 onClick={addLine}
-                className="text-xs font-medium text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-foreground hover:underline whitespace-nowrap shrink-0"
               >
                 + {t.sales.addItem}
               </button>
@@ -1519,7 +1519,7 @@ export function SalesView({
           </div>
 
           {/* Discount / Transport / Payment Method / Paid Amount */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-white/55 pt-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-border pt-4">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-medium text-[#374151]">
@@ -1529,14 +1529,14 @@ export function SalesView({
                   <button
                     type="button"
                     onClick={() => setDiscountType('flat')}
-                    className={`px-1.5 py-0.5 ${discountType === 'flat' ? 'bg-[#0F5132] text-white' : 'bg-white text-[#475569]'}`}
+                    className={`px-1.5 py-0.5 ${discountType === 'flat' ? 'bg-primary text-white' : 'bg-white text-[#475569]'}`}
                   >
                     ৳
                   </button>
                   <button
                     type="button"
                     onClick={() => setDiscountType('pct')}
-                    className={`px-1.5 py-0.5 ${discountType === 'pct' ? 'bg-[#0F5132] text-white' : 'bg-white text-[#475569]'}`}
+                    className={`px-1.5 py-0.5 ${discountType === 'pct' ? 'bg-primary text-white' : 'bg-white text-[#475569]'}`}
                   >
                     %
                   </button>
@@ -1627,7 +1627,7 @@ export function SalesView({
                 <span className="font-mono tabular-nums">+{formatMoney(transportAmount, currency)}</span>
               </div>
             )}
-            <div className="flex justify-between font-semibold text-[#111827] pt-1.5 border-t border-white/60 text-base">
+            <div className="flex justify-between font-semibold text-[#111827] pt-1.5 border-t border-border text-base">
               <span>{bn ? 'সর্বমোট বিল' : 'Grand total'}</span>
               <span className="font-mono tabular-nums">{formatMoney(grandTotal, currency)}</span>
             </div>
@@ -1644,7 +1644,7 @@ export function SalesView({
               </span>
             </div>
             {selectedCustomerId && selectedCustomerPrevDue > 0 && (
-              <div className="flex justify-between text-xs pt-1 border-t border-white/60">
+              <div className="flex justify-between text-xs pt-1 border-t border-border">
                 <span className="font-medium text-[#B91C1C]">
                   {bn ? 'মোট বাকি (পূর্বের + এই বিল)' : 'Total customer due (prev + invoice)'}
                 </span>
@@ -1808,7 +1808,7 @@ export function SalesView({
                   onClick={() => setPrintFormat('a4')}
                   className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
                     printFormat === 'a4'
-                      ? 'bg-white/90 text-[#0F172A] shadow-sm'
+                      ? 'bg-background text-[#0F172A] shadow-sm'
                       : 'text-[#4B5563] hover:text-[#111827]'
                   }`}
                 >
@@ -1819,7 +1819,7 @@ export function SalesView({
                   onClick={() => setPrintFormat('pos')}
                   className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
                     printFormat === 'pos'
-                      ? 'bg-white/90 text-[#0F5132] shadow-sm'
+                      ? 'bg-background text-foreground shadow-sm'
                       : 'text-[#4B5563] hover:text-[#111827]'
                   }`}
                 >
@@ -1837,8 +1837,8 @@ export function SalesView({
             <div
               className={
                 printFormat === 'pos'
-                  ? 'print-area-pos mx-auto max-w-[320px] p-4 rounded-xl bg-white/80 border border-white/80 text-xs space-y-3'
-                  : 'print-area-a4 p-5 rounded-xl bg-white/80 border border-white/80 space-y-4'
+                  ? 'print-area-pos mx-auto max-w-[320px] p-4 rounded-xl bg-background border border-border text-xs space-y-3'
+                  : 'print-area-a4 p-5 rounded-xl bg-background border border-border space-y-4'
               }
             >
               <div
@@ -1984,7 +1984,7 @@ export function SalesView({
                 <button
                   type="button"
                   onClick={() => openCollectModal(activeSale)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-xl hover:bg-[#D1FAE5] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-foreground bg-secondary border border-border rounded-xl hover:bg-[#D1FAE5] whitespace-nowrap shrink-0"
                 >
                   <Banknote className="w-4 h-4" />
                   {bn ? 'বাকি আদায়' : 'Collect due'}

@@ -55,18 +55,6 @@ function normalizeHeader(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, '');
 }
 
-function getField(row: Record<string, unknown>, aliases: string[]): string {
-  const entries = Object.entries(row);
-  for (const alias of aliases) {
-    const target = normalizeHeader(alias);
-    const match = entries.find(([key]) => normalizeHeader(key) === target);
-    if (match && match[1] !== undefined && match[1] !== null && String(match[1]).trim() !== '') {
-      return String(match[1]).trim();
-    }
-  }
-  return '';
-}
-
 function parseNum(raw: string, fallback = 0): number {
   if (!raw) return fallback;
   const cleaned = raw.replace(/[,৳$€₹\s]/g, '');
@@ -179,61 +167,100 @@ export function ProductExcelImportModal({
       if (!firstSheet) {
         throw new Error(bn ? 'Excel ফাইলে কোনো শিট পাওয়া যায়নি।' : 'No sheet found in the file.');
       }
-      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
-        workbook.Sheets[firstSheet],
-        { defval: '' },
-      );
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[firstSheet], {
+        header: 1,
+        defval: '',
+      });
 
-      if (rawRows.length === 0) {
+      if (matrix.length === 0) {
         throw new Error(bn ? 'Excel ফাইলে কোনো পণ্যের তথ্য নেই।' : 'The uploaded file has no data rows.');
       }
 
+      // Find the actual header row (handles sheets with blank/title row 1 like the uploaded pipe sheet)
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(10, matrix.length); i++) {
+        const normCells = (matrix[i] || []).map((c) => normalizeHeader(String(c ?? '')));
+        const hasNameCol = normCells.some((c) =>
+          ['name', 'itemname', 'productname', 'product', 'item', 'title', 'পণ্য', 'নাম'].includes(c),
+        );
+        const hasCodeOrPrice = normCells.some((c) =>
+          ['sku', 'skucode', 'code', 'itemcode', 'costprice', 'dp', 'mrp', 'sellingprice', 'কোড'].includes(c),
+        );
+        if (hasNameCol && hasCodeOrPrice) {
+          headerIdx = i;
+          break;
+        }
+      }
+      if (headerIdx === -1) headerIdx = 0;
+
+      const headers = (matrix[headerIdx] || []).map((h) => String(h ?? '').trim());
+      const normHeaders = headers.map((h) => normalizeHeader(h));
+      const findCol = (aliases: string[]): number => {
+        for (const alias of aliases) {
+          const target = normalizeHeader(alias);
+          const idx = normHeaders.findIndex((h) => h === target);
+          if (idx !== -1) return idx;
+        }
+        return -1;
+      };
+
+      const colName = findCol(['name', 'itemname', 'productname', 'product', 'item', 'title', 'পণ্য', 'নাম']);
+      const colSku = findCol(['sku', 'skucode', 'code', 'barcode', 'itemcode', 'কোড']);
+      const colCat = findCol(['category', 'dept', 'department', 'group', 'type', 'ক্যাটাগরি']);
+      const colUnit = findCol(['unit', 'uom', 'একক']);
+      const colCost = findCol(['costprice', 'dp', 'cost', 'buyprice', 'purchaseprice', 'ক্রয়মূল্য', 'কেনাদাম']);
+      const colSell = findCol(['sellingprice', 'mrp', 'saleprice', 'sellprice', 'price', 'বিক্রয়মূল্য', 'দাম']);
+      const colStock = findCol(['stockqty', 'stock', 'openingstock', 'qty', 'quantity', 'স্টক', 'পরিমাণ']);
+      const colReorder = findCol(['reorderlevel', 'reorder', 'minstock', 'alertqty', 'মিনিমামস্টক']);
+      const colShelf = findCol(['shelf', 'shelflocation', 'rack', 'bin', 'শেলফ']);
+      const colSupplier = findCol(['supplier', 'suppliername', 'vendor', 'সাপ্লায়ার']);
+      const colNotes = findCol(['notes', 'note', 'description', 'details', 'নোট']);
+      const colDoFactor = findCol(['dofactor', 'factor']);
+      const colThickness = findCol(['thickness', 'size']);
+      const colTp = findCol(['tp', 'tradeprice']);
+      const colStatus = findCol(['status']);
+
+      let activeSectionCategory = 'Hardware';
       const seenInFile = new Set<string>();
-      const normalized: ParsedRow[] = rawRows.slice(0, 500).map((row, idx) => {
-        const rowNo = idx + 2;
-        const name = getField(row, ['name', 'productname', 'product', 'item', 'title', 'পণ্য', 'নাম']);
-        const rawSku = getField(row, ['sku', 'skucode', 'code', 'barcode', 'itemcode', 'কোড']);
+      const normalized: ParsedRow[] = [];
+
+      for (let r = headerIdx + 1; r < matrix.length && normalized.length < 500; r++) {
+        const arr = matrix[r] || [];
+        const cell = (idx: number) => (idx >= 0 && arr[idx] !== undefined && arr[idx] !== null ? String(arr[idx]).trim() : '');
+        const nonEmptyCount = arr.filter((v) => String(v ?? '').trim() !== '').length;
+        if (nonEmptyCount === 0) continue;
+
+        const name = cell(colName);
+        const rawSku = cell(colSku);
+
+        // Detect category section header rows (like "HDPE Coil Pipe Double Layer" or "uPVC Pipe 110mm")
+        if (!rawSku && colCat === -1) {
+          const sectionText =
+            arr.map((v) => String(v ?? '').trim()).find((v) => v.length > 0) || '';
+          if (sectionText && nonEmptyCount <= 2) {
+            activeSectionCategory = sectionText;
+            continue;
+          }
+        }
+
         const sku = sanitizeSku(rawSku);
-        const category =
-          getField(row, ['category', 'dept', 'department', 'group', 'type', 'ক্যাটাগরি']) ||
-          'Hardware';
-        const unit = getField(row, ['unit', 'uom', 'একক']) || 'pcs';
-        const costRaw = getField(row, [
-          'costprice',
-          'cost',
-          'buyprice',
-          'purchaseprice',
-          'ক্রয়মূল্য',
-          'কেনাদাম',
-        ]);
-        const sellRaw = getField(row, [
-          'sellingprice',
-          'saleprice',
-          'sellprice',
-          'mrp',
-          'price',
-          'বিক্রয়মূল্য',
-          'দাম',
-        ]);
-        const stockRaw = getField(row, [
-          'stockqty',
-          'stock',
-          'openingstock',
-          'qty',
-          'quantity',
-          'স্টক',
-          'পরিমাণ',
-        ]);
-        const reorderRaw = getField(row, [
-          'reorderlevel',
-          'reorder',
-          'minstock',
-          'alertqty',
-          'মিনিমামস্টক',
-        ]);
-        const shelfLocation = getField(row, ['shelf', 'shelflocation', 'rack', 'bin', 'শেলফ']);
-        const supplierName = getField(row, ['supplier', 'suppliername', 'vendor', 'সাপ্লায়ার']);
-        const notes = getField(row, ['notes', 'note', 'description', 'details', 'নোট']);
+        const category = cell(colCat) || activeSectionCategory;
+        const unit = cell(colUnit) || 'pcs';
+        const costRaw = cell(colCost);
+        const sellRaw = cell(colSell);
+        const stockRaw = cell(colStock);
+        const reorderRaw = cell(colReorder);
+        const shelfLocation = cell(colShelf);
+        const supplierName = cell(colSupplier);
+        const extraSpecs = [
+          cell(colDoFactor) ? `Do Factor: ${cell(colDoFactor)}` : '',
+          cell(colThickness) ? `Thickness: ${cell(colThickness)}` : '',
+          cell(colTp) ? `TP: ${cell(colTp)}` : '',
+          cell(colStatus) ? `Status: ${cell(colStatus)}` : '',
+        ].filter(Boolean);
+        const baseNotes = cell(colNotes);
+        const notes = [baseNotes, ...extraSpecs].filter(Boolean).join(' | ');
+        const rowNo = r + 1;
 
         const costPrice = parseNum(costRaw, 0);
         const sellingPrice = parseNum(sellRaw, 0);
@@ -257,7 +284,7 @@ export function ProductExcelImportModal({
 
         if (sku) seenInFile.add(sku.toUpperCase());
 
-        return {
+        normalized.push({
           rowNo,
           name,
           sku,
@@ -272,8 +299,8 @@ export function ProductExcelImportModal({
           notes,
           isDuplicate: Boolean(sku && existingSkuSet.has(sku.toUpperCase())),
           error,
-        };
-      });
+        });
+      }
 
       setFileName(file.name);
       setParsedRows(normalized);
@@ -358,21 +385,21 @@ export function ProductExcelImportModal({
         <div className="glass-panel-subtle rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-[#4B5563] space-y-0.5">
             <p className="font-semibold text-[#111827] flex items-center gap-1.5">
-              <FileSpreadsheet className="w-4 h-4 text-[#0F5132]" />
+              <FileSpreadsheet className="w-4 h-4 text-foreground" />
               {bn
                 ? '.xlsx, .xls অথবা .csv ফাইল সাপোর্ট করে (সর্বোচ্চ ৫০০ পণ্য)'
                 : 'Supports .xlsx, .xls, or .csv files (up to 500 rows)'}
             </p>
             <p>
               {bn
-                ? 'কলাম: Name, SKU, Category, Unit, Cost Price, Selling Price, Stock Qty, Reorder Level, Shelf, Supplier, Notes'
-                : 'Columns: Name, SKU, Category, Unit, Cost Price, Selling Price, Stock Qty, Reorder Level, Shelf, Supplier, Notes'}
+                ? 'কলাম: Name, SKU, Category, Unit, Cost Price, Selling Price, Stock Qty, Reorder Level, Shelf, Supplier, Notes — অথবা Item Name, Code, Unit, Do Factor, Thickness, DP, TP, MRP, Status'
+                : 'Columns: Name, SKU, Category, Unit, Cost Price, Selling Price, Stock Qty, Reorder Level, Shelf, Supplier, Notes — or grouped sheets with Item Name, Code, Unit, Do Factor, Thickness, DP, TP, MRP, Status'}
             </p>
           </div>
           <button
             type="button"
             onClick={downloadExcelTemplate}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F5132] bg-[#ECF5F0]/90 border border-[#0F5132]/20 rounded-xl hover:bg-[#D1FAE5] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-foreground bg-secondary border border-border rounded-xl hover:bg-[#D1FAE5] whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             {bn ? 'নমুনা Excel ডাউনলোড' : 'Download Template (.xlsx)'}
@@ -394,13 +421,13 @@ export function ProductExcelImportModal({
               if (f) void parseFile(f);
             }}
             onClick={() => fileInputRef.current?.click()}
-            className={`cursor-pointer rounded-2xl border-2 border-dashed p-10 text-center transition-colors ${
+            className={`cursor-pointer rounded-lg border-2 border-dashed p-10 text-center transition-colors ${
               dragActive
                 ? 'border-[#0F5132] bg-[#ECF5F0]/50'
-                : 'border-[#CBD5E1] bg-white/40 hover:bg-white/60'
+                : 'border-[#CBD5E1] bg-muted/60 hover:bg-muted/60'
             }`}
           >
-            <Upload className="w-8 h-8 text-[#0F5132] mx-auto mb-3" />
+            <Upload className="w-8 h-8 text-foreground mx-auto mb-3" />
             <p className="text-sm font-semibold text-[#111827]">
               {bn
                 ? 'Excel ফাইল এখানে ড্রপ করুন অথবা ক্লিক করে নির্বাচন করুন'
@@ -423,7 +450,7 @@ export function ProductExcelImportModal({
             {/* File bar & import options */}
             <div className="flex flex-wrap items-center justify-between gap-3 glass-panel-subtle rounded-xl px-4 py-3">
               <div className="flex items-center gap-2 min-w-0">
-                <FileSpreadsheet className="w-4 h-4 text-[#0F5132] shrink-0" />
+                <FileSpreadsheet className="w-4 h-4 text-foreground shrink-0" />
                 <span className="text-xs font-medium text-[#111827] truncate">{fileName}</span>
                 <button
                   type="button"
@@ -470,15 +497,15 @@ export function ProductExcelImportModal({
                 <span className="text-[#6B7280] block">{bn ? 'মোট সারি' : 'Rows parsed'}</span>
                 <span className="font-mono font-semibold text-base text-[#111827]">{stats.total}</span>
               </div>
-              <div className="p-3 border-l border-white/55">
+              <div className="p-3 border-l border-border">
                 <span className="text-[#6B7280] block">{bn ? 'নতুন পণ্য' : 'New valid'}</span>
                 <span className="font-mono font-semibold text-base text-[#15803D]">{stats.newValid}</span>
               </div>
-              <div className="p-3 border-l border-white/55">
+              <div className="p-3 border-l border-border">
                 <span className="text-[#6B7280] block">{bn ? 'ডুপ্লিকেট SKU' : 'Existing SKUs'}</span>
                 <span className="font-mono font-semibold text-base text-[#B45309]">{stats.duplicates}</span>
               </div>
-              <div className="p-3 border-l border-white/55">
+              <div className="p-3 border-l border-border">
                 <span className="text-[#6B7280] block">{bn ? 'ত্রুটিযুক্ত' : 'Errors'}</span>
                 <span className={`font-mono font-semibold text-base ${stats.invalid > 0 ? 'text-[#B91C1C]' : 'text-[#6B7280]'}`}>
                   {stats.invalid}
@@ -487,9 +514,9 @@ export function ProductExcelImportModal({
             </div>
 
             {/* Preview Table */}
-            <div className="max-h-72 overflow-auto rounded-xl border border-white/70 bg-white/50">
+            <div className="max-h-72 overflow-auto rounded-xl border border-border bg-muted/60">
               <table className="w-full text-xs">
-                <thead className="sticky top-0 glass-table-head border-b border-white/60 text-left text-[#6B7280]">
+                <thead className="sticky top-0 glass-table-head border-b border-border text-left text-[#6B7280]">
                   <tr>
                     <th className="py-2 px-3">#</th>
                     <th className="py-2 px-3">{bn ? 'স্ট্যাটাস' : 'Status'}</th>
@@ -501,7 +528,7 @@ export function ProductExcelImportModal({
                     <th className="py-2 px-3 text-right">{bn ? 'স্টক' : 'Stock'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/50">
+                <tbody className="divide-y divide-border">
                   {parsedRows.slice(0, 100).map((row) => (
                     <tr
                       key={row.rowNo}
@@ -552,7 +579,7 @@ export function ProductExcelImportModal({
                 </tbody>
               </table>
               {parsedRows.length > 100 && (
-                <p className="p-2 text-center text-[11px] text-[#6B7280] border-t border-white/60">
+                <p className="p-2 text-center text-[11px] text-[#6B7280] border-t border-border">
                   {bn
                     ? `প্রথম ১০০টি সারি দেখানো হচ্ছে (মোট ${parsedRows.length}টি)`
                     : `Showing first 100 of ${parsedRows.length} rows`}

@@ -2243,4 +2243,49 @@ export async function deleteCashTransaction(txId: string): Promise<void> {
   }
 }
 
+export async function loadPipeCatalogPack(
+  uid: string,
+  existingProducts: Product[],
+  presets: Array<{
+    name: string;
+    sku: string;
+    category: string;
+    unit: string;
+    costPrice: number;
+    sellingPrice: number;
+    reorderLevel: number;
+    supplierName: string;
+    notes: string;
+  }>,
+): Promise<{ addedProducts: number }> {
+  const existingSkus = new Set(existingProducts.map((p) => p.sku.toUpperCase()));
+  const missing = presets.filter((p) => !existingSkus.has(p.sku.toUpperCase()));
+  if (missing.length === 0) return { addedProducts: 0 };
+
+  try {
+    const batch = writeBatch(db);
+    missing.forEach((p) => {
+      const prodRef = doc(db, 'products', createSafeId('pipe'));
+      batch.set(prodRef, {
+        ownerId: uid,
+        name: clamp(p.name, FIELD_LIMITS.productNameMax),
+        sku: sanitizeSku(p.sku),
+        category: clamp(p.category, FIELD_LIMITS.categoryMax),
+        unit: clamp(p.unit, FIELD_LIMITS.unitMax),
+        costPrice: clampNum(p.costPrice, 0, 1000000000),
+        sellingPrice: clampNum(p.sellingPrice, 0, 1000000000),
+        reorderLevel: clampNum(p.reorderLevel, 0, 1000000),
+        supplierName: clamp(p.supplierName, FIELD_LIMITS.supplierNameMax),
+        notes: clamp(p.notes, FIELD_LIMITS.notesMax),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+    return { addedProducts: missing.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'pipe-catalog-pack');
+  }
+}
+
 export type { Shop, InventoryItem, Sale, Supplier, Customer, CashTransaction };
