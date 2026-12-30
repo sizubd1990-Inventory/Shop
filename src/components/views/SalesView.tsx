@@ -11,6 +11,8 @@ import {
 } from 'recharts';
 import {
   Banknote,
+  Box,
+  Check,
   CheckCircle2,
   Download,
   FileText,
@@ -19,6 +21,7 @@ import {
   ReceiptText,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Modal } from '../Modal';
 import {
@@ -28,6 +31,7 @@ import {
   formatTimestamp,
   getInventoryDocId,
 } from '../../lib/format';
+import { getProduct3dImage } from '../../lib/productImages';
 import { PAYMENT_COLORS } from '../../lib/reportColors';
 import type { Translations } from '../../lib/i18n';
 import {
@@ -72,9 +76,57 @@ interface SalesViewProps {
 }
 
 interface CartRow {
+  rowId: string;
   productId: string;
   quantity: string;
   unitPrice: string;
+}
+
+let cartRowSeq = 0;
+function makeCartRow(productId: string, unitPrice: number, quantity = '1'): CartRow {
+  cartRowSeq += 1;
+  return {
+    rowId: `row_${cartRowSeq}_${productId}`,
+    productId,
+    quantity,
+    unitPrice: String(unitPrice),
+  };
+}
+
+function round2(n: number): number {
+  return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
+}
+
+function SaleProductThumb({
+  category,
+  name,
+  className = 'w-full h-full object-cover',
+}: {
+  category: string;
+  name: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const asset = getProduct3dImage(category, name);
+
+  if (failed) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-muted text-muted-foreground">
+        <Box className="w-5 h-5" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={asset.src}
+      alt={name}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
 }
 
 function getSaleDue(s: Sale): number {
@@ -133,6 +185,8 @@ export function SalesView({
   const [paidTouched, setPaidTouched] = useState(false);
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<CartRow[]>([]);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerCategory, setPickerCategory] = useState<string>('all');
 
   // Invoice preview / Dual Print state
   const [activeSale, setActiveSale] = useState<Sale | null>(null);
@@ -327,9 +381,43 @@ export function SalesView({
     return { dueInvoices, dueCustomers, totalDue, highestDue };
   }, [completedSales, dueSearch, shopMap, bn]);
 
+  const pickerCategories = useMemo(() => {
+    const cats = new Set<string>();
+    products.forEach((p) => {
+      if (p.category) cats.add(p.category);
+    });
+    return Array.from(cats).sort((a, b) => a.localeCompare(b));
+  }, [products]);
+
+  const pickerProducts = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      if (pickerCategory !== 'all' && p.category !== pickerCategory) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        (p.notes || '').toLowerCase().includes(q)
+      );
+    });
+  }, [products, pickerSearch, pickerCategory]);
+
+  const cartQtyByProduct = useMemo(() => {
+    const map = new Map<string, number>();
+    lines.forEach((row) => {
+      if (!row.productId) return;
+      map.set(row.productId, round2((map.get(row.productId) || 0) + (Number(row.quantity) || 0)));
+    });
+    return map;
+  }, [lines]);
+
   const openNewSale = () => {
     const defaultShop = selectedShopId !== 'all' ? selectedShopId : shops[0]?.id || '';
-    const firstProd = products[0];
+    const firstInStock = products.find(
+      (p) => (defaultShop ? invMap.get(getInventoryDocId(defaultShop, p.id))?.quantity ?? 0 : 0) > 0,
+    );
+    const firstProd = firstInStock || products[0];
     setShopId(defaultShop);
     setSelectedCustomerId('');
     setCustomerName('');
@@ -340,11 +428,9 @@ export function SalesView({
     setPaidInput('');
     setPaidTouched(false);
     setNote('');
-    setLines(
-      firstProd
-        ? [{ productId: firstProd.id, quantity: '1', unitPrice: String(firstProd.sellingPrice) }]
-        : [],
-    );
+    setPickerSearch('');
+    setPickerCategory('all');
+    setLines(firstProd ? [makeCartRow(firstProd.id, firstProd.sellingPrice, '1')] : []);
     setModalOpen(true);
   };
 
@@ -356,18 +442,34 @@ export function SalesView({
   }, [openNewSaleSignal]);
 
   const addLine = () => {
-    const nextProd = products[0];
+    const nextProd =
+      products.find(
+        (p) =>
+          !lines.some((r) => r.productId === p.id) &&
+          (shopId ? invMap.get(getInventoryDocId(shopId, p.id))?.quantity ?? 0 : 0) > 0,
+      ) || products[0];
     if (!nextProd) return;
-    setLines((prev) => [
-      ...prev,
-      { productId: nextProd.id, quantity: '1', unitPrice: String(nextProd.sellingPrice) },
-    ]);
+    setLines((prev) => [...prev, makeCartRow(nextProd.id, nextProd.sellingPrice, '1')]);
   };
 
-  const updateLine = (idx: number, patch: Partial<CartRow>) => {
+  const addProductFromImage = (product: Product) => {
+    setLines((prev) => {
+      const existingIdx = prev.findIndex((r) => r.productId === product.id);
+      if (existingIdx >= 0) {
+        return prev.map((row, idx) =>
+          idx === existingIdx
+            ? { ...row, quantity: String(round2((Number(row.quantity) || 0) + 1)) }
+            : row,
+        );
+      }
+      return [...prev, makeCartRow(product.id, product.sellingPrice, '1')];
+    });
+  };
+
+  const updateLine = (rowId: string, patch: Partial<CartRow>) => {
     setLines((prev) =>
-      prev.map((row, i) => {
-        if (i !== idx) return row;
+      prev.map((row) => {
+        if (row.rowId !== rowId) return row;
         const next = { ...row, ...patch };
         if (patch.productId) {
           const prod = productMap.get(patch.productId);
@@ -378,8 +480,8 @@ export function SalesView({
     );
   };
 
-  const removeLine = (idx: number) => {
-    setLines((prev) => prev.filter((_, i) => i !== idx));
+  const removeLine = (rowId: string) => {
+    setLines((prev) => prev.filter((row) => row.rowId !== rowId));
   };
 
   const handleSelectCustomer = (custId: string) => {
@@ -395,9 +497,11 @@ export function SalesView({
 
   const subtotal = useMemo(
     () =>
-      lines.reduce(
-        (acc, row) => acc + (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0),
-        0,
+      round2(
+        lines.reduce(
+          (acc, row) => acc + (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0),
+          0,
+        ),
       ),
     [lines],
   );
@@ -405,30 +509,30 @@ export function SalesView({
   const discountAmount = useMemo(() => {
     const raw = Math.max(0, Number(discountValue) || 0);
     if (discountType === 'pct') {
-      return Math.min(subtotal, (subtotal * Math.min(100, raw)) / 100);
+      return round2(Math.min(subtotal, (subtotal * Math.min(100, raw)) / 100));
     }
-    return Math.min(subtotal, raw);
+    return round2(Math.min(subtotal, raw));
   }, [subtotal, discountType, discountValue]);
 
   const transportAmount = useMemo(
-    () => Math.max(0, Number(transportCharge) || 0),
+    () => round2(Math.max(0, Number(transportCharge) || 0)),
     [transportCharge],
   );
 
   const grandTotal = useMemo(
-    () => Math.max(0, subtotal - discountAmount + transportAmount),
+    () => round2(Math.max(0, subtotal - discountAmount + transportAmount)),
     [subtotal, discountAmount, transportAmount],
   );
 
   const effectivePaid = useMemo(() => {
     if (paidTouched) {
-      return Math.min(grandTotal, Math.max(0, Number(paidInput) || 0));
+      return round2(Math.min(grandTotal, Math.max(0, Number(paidInput) || 0)));
     }
     return paymentMethod === 'due' ? 0 : grandTotal;
   }, [paidTouched, paidInput, paymentMethod, grandTotal]);
 
   const invoiceDue = useMemo(
-    () => Math.max(0, grandTotal - effectivePaid),
+    () => round2(Math.max(0, grandTotal - effectivePaid)),
     [grandTotal, effectivePaid],
   );
 
@@ -444,6 +548,7 @@ export function SalesView({
     }
 
     const merged = new Map<string, { product: Product; quantity: number; unitPrice: number }>();
+    let totalQty = 0;
     for (const row of lines) {
       const product = productMap.get(row.productId);
       const qty = Number(row.quantity);
@@ -452,13 +557,24 @@ export function SalesView({
         onNotify('error', bn ? 'প্রতিটি পণ্যের সঠিক পরিমাণ ও দাম দিন।' : 'Each line item needs a valid product, quantity, and price.');
         return;
       }
+      totalQty += qty;
       const prev = merged.get(product.id);
       if (prev) {
-        prev.quantity += qty;
+        prev.quantity = round2(prev.quantity + qty);
         prev.unitPrice = price;
       } else {
         merged.set(product.id, { product, quantity: qty, unitPrice: price });
       }
+    }
+
+    if (totalQty > 1000) {
+      onNotify(
+        'error',
+        bn
+          ? 'একটি ইনভয়েসে সর্বোচ্চ ১,০০০ ইউনিট যোগ করা যাবে।'
+          : 'A single invoice supports up to 1,000 total units. Split into multiple invoices if needed.',
+      );
+      return;
     }
 
     setSaving(true);
@@ -1372,324 +1488,491 @@ export function SalesView({
         </>
       )}
 
-      {/* Create Sale Modal (Babsaye Full Billing Model) */}
+      {/* Create Sale Modal (Split POS: Visual Product Image Picker + Billing Form) */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={bn ? 'নতুন বিল / ইনভয়েস' : t.sales.newSale}
-        maxWidth="max-w-3xl"
+        subtitle={
+          bn
+            ? 'বাম পাশ থেকে পণ্যের ছবি ক্লিক করে সরাসরি কার্টে যোগ করুন'
+            : 'Click any product image on the left to add it to the sale'
+        }
+        maxWidth="max-w-5xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">{t.inventory.shop}</label>
-              <select
-                required
-                value={shopId}
-                onChange={(e) => setShopId(e.target.value)}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
-              >
-                {shops.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
+        <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* LEFT: Visual Product Image Picker */}
+          <div className="lg:col-span-5 flex flex-col gap-3 border-b lg:border-b-0 lg:border-r border-border pb-4 lg:pb-0 lg:pr-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-foreground">
+                {bn ? 'ছবি দেখে পণ্য যোগ করুন' : 'Select by product image'}
+              </p>
+              <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
+                {pickerProducts.length} / {products.length}
+              </span>
+            </div>
+
+            {/* Search */}
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={pickerSearch}
+                onChange={(e) => setPickerSearch(e.target.value)}
+                placeholder={bn ? 'পণ্যের নাম বা SKU খুঁজুন...' : 'Search product or SKU...'}
+                className="w-full pl-8 pr-8 py-1.5 text-xs glass-input rounded-lg"
+              />
+              {pickerSearch && (
+                <button
+                  type="button"
+                  onClick={() => setPickerSearch('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Category filter strip */}
+            {pickerCategories.length > 1 && (
+              <div className="flex items-center gap-1 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => setPickerCategory('all')}
+                  className={`px-2.5 py-1 text-[11px] font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    pickerCategory === 'all'
+                      ? 'bg-foreground text-background'
+                      : 'bg-muted text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {bn ? 'সব' : 'All'}
+                </button>
+                {pickerCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setPickerCategory(cat)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      pickerCategory === cat
+                        ? 'bg-foreground text-background'
+                        : 'bg-muted text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {cat}
+                  </button>
                 ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">
-                {bn ? 'কাস্টমার নির্বাচন' : 'Select customer'}
-              </label>
-              <select
-                value={selectedCustomerId}
-                onChange={(e) => handleSelectCustomer(e.target.value)}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
-              >
-                <option value="">{bn ? '— ওয়াক-ইন ক্রেতা —' : '— Walk-in customer —'}</option>
-                {customers.map((c) => {
-                  const prev = customerPreviousDueMap.get(c.id) || 0;
+              </div>
+            )}
+
+            {/* Clickable Product Image Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5 max-h-[320px] lg:max-h-[470px] overflow-y-auto pr-1">
+              {pickerProducts.length === 0 ? (
+                <p className="col-span-full py-8 text-center text-xs text-muted-foreground">
+                  {bn ? 'কোনো পণ্য পাওয়া যায়নি।' : 'No matching products.'}
+                </p>
+              ) : (
+                pickerProducts.map((p) => {
+                  const avail = shopId ? invMap.get(getInventoryDocId(shopId, p.id))?.quantity ?? 0 : 0;
+                  const inCartQty = cartQtyByProduct.get(p.id) || 0;
+                  const outOfStock = avail <= 0;
+
                   return (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                      {prev > 0 ? ` (${bn ? 'বাকি' : 'Due'}: ${formatMoney(prev, currency)})` : ''}
-                    </option>
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => addProductFromImage(p)}
+                      className={`group text-left rounded-xl border overflow-hidden transition-all cursor-pointer flex flex-col ${
+                        inCartQty > 0
+                          ? 'border-foreground ring-1 ring-foreground bg-background shadow-sm'
+                          : 'border-border bg-white/80 hover:border-foreground/50 hover:shadow-xs'
+                      } ${outOfStock ? 'opacity-70' : ''}`}
+                    >
+                      <div className="relative aspect-[4/3] w-full bg-muted overflow-hidden">
+                        <SaleProductThumb
+                          category={p.category}
+                          name={p.name}
+                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                        {inCartQty > 0 && (
+                          <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold font-mono tabular-nums rounded-md bg-foreground text-background shadow-xs">
+                            <Check className="w-2.5 h-2.5" />
+                            {inCartQty}
+                          </span>
+                        )}
+                        <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 text-[10px] font-mono tabular-nums font-medium rounded bg-black/65 text-white">
+                          {outOfStock
+                            ? bn
+                              ? 'স্টক ০'
+                              : 'Out'
+                            : `${formatNumber(avail)} ${p.unit}`}
+                        </span>
+                      </div>
+                      <div className="p-2 flex-1 flex flex-col justify-between gap-1">
+                        <p className="text-[11px] font-semibold text-foreground leading-tight line-clamp-2">
+                          {p.name}
+                        </p>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-mono tabular-nums font-semibold text-foreground">
+                            {formatMoney(p.sellingPrice, currency)}
+                          </span>
+                          <span className="text-[10px] font-medium text-muted-foreground group-hover:text-foreground">
+                            {bn ? '+ যোগ' : '+ Add'}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
                   );
-                })}
-              </select>
+                })
+              )}
             </div>
+          </div>
+
+          {/* RIGHT: Shop, Customer, Selected Cart Rows & Billing */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">
+                  {t.inventory.shop}
+                </label>
+                <select
+                  required
+                  value={shopId}
+                  onChange={(e) => setShopId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+                >
+                  {shops.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">
+                  {bn ? 'কাস্টমার নির্বাচন' : 'Select customer'}
+                </label>
+                <select
+                  value={selectedCustomerId}
+                  onChange={(e) => handleSelectCustomer(e.target.value)}
+                  className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+                >
+                  <option value="">{bn ? '— ওয়াক-ইন ক্রেতা —' : '— Walk-in customer —'}</option>
+                  {customers.map((c) => {
+                    const prev = customerPreviousDueMap.get(c.id) || 0;
+                    return (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {prev > 0 ? ` (${bn ? 'বাকি' : 'Due'}: ${formatMoney(prev, currency)})` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">
+                  {bn ? 'ক্রেতার নাম (কাস্টম)' : 'Customer name'}
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder={bn ? 'ওয়াক-ইন ক্রেতা' : 'Walk-in customer'}
+                  className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+                />
+              </div>
+            </div>
+
+            {selectedCustomerId && selectedCustomerPrevDue > 0 && (
+              <div className="px-3.5 py-2 rounded-xl bg-[#FFFBEB]/80 border border-[#FDE68A] flex items-center justify-between text-xs">
+                <span className="font-medium text-[#92400E]">
+                  {bn ? 'পূর্বের মোট বাকি (Previous Due)' : 'Customer previous due'}
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-[#B45309]">
+                  {formatMoney(selectedCustomerPrevDue, currency)}
+                </span>
+              </div>
+            )}
+
+            {/* Selected Cart Line Items */}
+            <div className="border-t border-border pt-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-[#374151]">
+                  {t.sales.items} ({lines.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={addLine}
+                  className="text-xs font-medium text-foreground hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  + {t.sales.addItem}
+                </button>
+              </div>
+
+              {lines.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
+                  {bn
+                    ? 'বাম পাশ থেকে যেকোনো পণ্যের ছবিতে ক্লিক করে কার্টে যোগ করুন।'
+                    : 'Click a product image on the left to add items.'}
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[210px] overflow-y-auto pr-1">
+                  {lines.map((row) => {
+                    const prod = productMap.get(row.productId);
+                    const avail =
+                      shopId && row.productId
+                        ? invMap.get(getInventoryDocId(shopId, row.productId))?.quantity ?? 0
+                        : 0;
+                    const rowQty = Number(row.quantity) || 0;
+                    const insufficient = rowQty > avail;
+                    return (
+                      <div key={row.rowId} className="grid grid-cols-12 gap-2 items-start">
+                        <div className="col-span-6 flex items-start gap-2 min-w-0">
+                          <div className="w-9 h-9 rounded-md overflow-hidden border border-border bg-muted shrink-0 mt-0.5">
+                            {prod ? (
+                              <SaleProductThumb category={prod.category} name={prod.name} />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                                <Box className="w-4 h-4" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <select
+                              value={row.productId}
+                              onChange={(e) => updateLine(row.rowId, { productId: e.target.value })}
+                              className="w-full px-2 py-1.5 text-xs glass-input rounded-lg"
+                            >
+                              {products.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name} ({p.sku})
+                                </option>
+                              ))}
+                            </select>
+                            <p
+                              className={`text-[10px] mt-0.5 font-mono tabular-nums ${
+                                insufficient ? 'text-[#B91C1C] font-semibold' : 'text-[#6B7280]'
+                              }`}
+                            >
+                              {bn ? 'মজুদ' : 'In stock'}: {avail}
+                              {insufficient ? (bn ? ' (কম)' : ' (low)') : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="col-span-2">
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="any"
+                            value={row.quantity}
+                            onChange={(e) => updateLine(row.rowId, { quantity: e.target.value })}
+                            placeholder="Qty"
+                            aria-label="Quantity"
+                            className="w-full px-2 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg"
+                          />
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={row.unitPrice}
+                            onChange={(e) => updateLine(row.rowId, { unitPrice: e.target.value })}
+                            placeholder="Price"
+                            aria-label="Unit price"
+                            className="w-full px-2 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg"
+                          />
+                        </div>
+                        <div className="col-span-1 flex justify-end pt-1.5">
+                          <button
+                            type="button"
+                            onClick={() => removeLine(row.rowId)}
+                            aria-label="Remove item"
+                            className="text-[#6B7280] hover:text-[#B91C1C] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Discount / Transport / Payment Method / Paid Amount */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-border pt-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-[#374151]">
+                    {bn ? 'ডিসকাউন্ট' : 'Discount'}
+                  </label>
+                  <div className="inline-flex text-[10px] rounded overflow-hidden border border-[#CBD5E1]">
+                    <button
+                      type="button"
+                      onClick={() => setDiscountType('flat')}
+                      className={`px-1.5 py-0.5 cursor-pointer ${discountType === 'flat' ? 'bg-primary text-white' : 'bg-white text-[#475569]'}`}
+                    >
+                      ৳
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDiscountType('pct')}
+                      className={`px-1.5 py-0.5 cursor-pointer ${discountType === 'pct' ? 'bg-primary text-white' : 'bg-white text-[#475569]'}`}
+                    >
+                      %
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-3 py-1.5 text-sm font-mono tabular-nums glass-input rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">
+                  {bn ? 'পরিবহন / ডেলিভারি' : 'Transport'}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={transportCharge}
+                  onChange={(e) => setTransportCharge(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-3 py-1.5 text-sm font-mono tabular-nums glass-input rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">
+                  {t.sales.paymentMethod}
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => {
+                    const next = e.target.value as PaymentMethod;
+                    setPaymentMethod(next);
+                    setPaidTouched(false);
+                  }}
+                  className="w-full px-2.5 py-1.5 text-sm glass-input rounded-xl"
+                >
+                  <option value="cash">{bn ? 'নগদ (Cash)' : 'Cash'}</option>
+                  <option value="bkash">{bn ? 'বিকাশ (bKash)' : 'bKash'}</option>
+                  <option value="nagad">{bn ? 'নগদ অ্যাপ (Nagad)' : 'Nagad'}</option>
+                  <option value="card">{bn ? 'কার্ড (Card)' : 'Card'}</option>
+                  <option value="bank">{bn ? 'ব্যাংক (Bank)' : 'Bank'}</option>
+                  <option value="due">{bn ? 'বাকি (Due)' : 'Due'}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">
+                  {bn ? 'জমা / পরিশোধিত' : 'Paid amount'}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={paidTouched ? paidInput : String(effectivePaid)}
+                  onChange={(e) => {
+                    setPaidTouched(true);
+                    setPaidInput(e.target.value);
+                  }}
+                  className="w-full px-3 py-1.5 text-sm font-mono tabular-nums glass-input rounded-xl"
+                />
+              </div>
+            </div>
+
+            {/* Live Totals Summary */}
+            <div className="glass-panel-subtle rounded-xl p-3.5 space-y-1 text-sm">
+              <div className="flex justify-between text-[#4B5563] text-xs">
+                <span>{bn ? 'সাবটোটাল' : 'Subtotal'}</span>
+                <span className="font-mono tabular-nums">{formatMoney(subtotal, currency)}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-[#B91C1C] text-xs">
+                  <span>{bn ? 'ডিসকাউন্ট' : 'Discount'}</span>
+                  <span className="font-mono tabular-nums">-{formatMoney(discountAmount, currency)}</span>
+                </div>
+              )}
+              {transportAmount > 0 && (
+                <div className="flex justify-between text-[#1D4ED8] text-xs">
+                  <span>{bn ? 'পরিবহন চার্জ' : 'Transport charge'}</span>
+                  <span className="font-mono tabular-nums">+{formatMoney(transportAmount, currency)}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-semibold text-[#111827] pt-1.5 border-t border-border text-base">
+                <span>{bn ? 'সর্বমোট বিল' : 'Grand total'}</span>
+                <span className="font-mono tabular-nums">{formatMoney(grandTotal, currency)}</span>
+              </div>
+              <div className="flex justify-between text-xs pt-0.5">
+                <span className="text-[#15803D]">{bn ? 'পরিশোধিত' : 'Paid now'}</span>
+                <span className="font-mono font-semibold tabular-nums text-[#15803D]">
+                  {formatMoney(effectivePaid, currency)}
+                </span>
+              </div>
+              <div className="flex justify-between text-xs">
+                <span className="text-[#B45309]">{bn ? 'এই বিলের বাকি' : 'Invoice due'}</span>
+                <span className="font-mono font-semibold tabular-nums text-[#B45309]">
+                  {formatMoney(invoiceDue, currency)}
+                </span>
+              </div>
+              {selectedCustomerId && selectedCustomerPrevDue > 0 && (
+                <div className="flex justify-between text-xs pt-1 border-t border-border">
+                  <span className="font-medium text-[#B91C1C]">
+                    {bn ? 'মোট বাকি (পূর্বের + এই বিল)' : 'Total customer due (prev + invoice)'}
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-[#B91C1C]">
+                    {formatMoney(selectedCustomerPrevDue + invoiceDue, currency)}
+                  </span>
+                </div>
+              )}
+            </div>
+
             <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">
-                {bn ? 'ক্রেতার নাম (কাস্টম)' : 'Customer name'}
-              </label>
+              <label className="block text-xs font-medium text-[#374151] mb-1">{t.inventory.note}</label>
               <input
                 type="text"
-                maxLength={80}
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder={bn ? 'ওয়াক-ইন ক্রেতা' : 'Walk-in customer'}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
+                maxLength={240}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={bn ? 'ঐচ্ছিক নোট লিখুন' : 'Optional invoice note'}
+                className="w-full px-3 py-1.5 text-sm glass-input rounded-xl"
               />
             </div>
-          </div>
 
-          {selectedCustomerId && selectedCustomerPrevDue > 0 && (
-            <div className="px-3.5 py-2 rounded-xl bg-[#FFFBEB]/80 border border-[#FDE68A] flex items-center justify-between text-xs">
-              <span className="font-medium text-[#92400E]">
-                {bn ? 'পূর্বের মোট বাকি (Previous Due)' : 'Customer previous due'}
-              </span>
-              <span className="font-mono font-semibold tabular-nums text-[#B45309]">
-                {formatMoney(selectedCustomerPrevDue, currency)}
-              </span>
-            </div>
-          )}
-
-          {/* Line Items */}
-          <div className="border-t border-border pt-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-[#374151]">{t.sales.items}</p>
+            <div className="pt-1 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={addLine}
-                className="text-xs font-medium text-foreground hover:underline whitespace-nowrap shrink-0"
+                onClick={() => setModalOpen(false)}
+                className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
               >
-                + {t.sales.addItem}
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void submitSale('draft')}
+                className="px-4 py-2 text-sm font-medium text-[#6D28D9] bg-[#F5F3FF]/90 border border-[#DDD6FE] rounded-xl hover:bg-[#EDE9FE] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {bn ? 'খসড়া রাখুন' : 'Save draft'}
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {saving ? t.common.saving : bn ? 'সম্পন্ন করুন' : 'Complete sale'}
               </button>
             </div>
-
-            {lines.map((row, idx) => {
-              const avail =
-                shopId && row.productId
-                  ? invMap.get(getInventoryDocId(shopId, row.productId))?.quantity ?? 0
-                  : 0;
-              return (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-start">
-                  <div className="col-span-6">
-                    <select
-                      value={row.productId}
-                      onChange={(e) => updateLine(idx, { productId: e.target.value })}
-                      className="w-full px-2.5 py-2 text-sm glass-input rounded-xl"
-                    >
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.sku})
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-[11px] text-[#6B7280] mt-0.5 font-mono tabular-nums">
-                      {bn ? 'মজুদ' : 'In stock'}: {avail}
-                    </p>
-                  </div>
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={row.quantity}
-                      onChange={(e) => updateLine(idx, { quantity: e.target.value })}
-                      placeholder="Qty"
-                      className="w-full px-2.5 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={row.unitPrice}
-                      onChange={(e) => updateLine(idx, { unitPrice: e.target.value })}
-                      placeholder="Price"
-                      className="w-full px-2.5 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
-                    />
-                  </div>
-                  <div className="col-span-1 flex justify-end pt-2">
-                    {lines.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeLine(idx)}
-                        aria-label="Remove item"
-                        className="text-[#6B7280] hover:text-[#B91C1C]"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Discount / Transport / Payment Method / Paid Amount */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-border pt-4">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-[#374151]">
-                  {bn ? 'ডিসকাউন্ট' : 'Discount'}
-                </label>
-                <div className="inline-flex text-[10px] rounded overflow-hidden border border-[#CBD5E1]">
-                  <button
-                    type="button"
-                    onClick={() => setDiscountType('flat')}
-                    className={`px-1.5 py-0.5 ${discountType === 'flat' ? 'bg-primary text-white' : 'bg-white text-[#475569]'}`}
-                  >
-                    ৳
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDiscountType('pct')}
-                    className={`px-1.5 py-0.5 ${discountType === 'pct' ? 'bg-primary text-white' : 'bg-white text-[#475569]'}`}
-                  >
-                    %
-                  </button>
-                </div>
-              </div>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={discountValue}
-                onChange={(e) => setDiscountValue(e.target.value)}
-                placeholder="0"
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">
-                {bn ? 'পরিবহন / ডেলিভারি' : 'Transport / Delivery'}
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={transportCharge}
-                onChange={(e) => setTransportCharge(e.target.value)}
-                placeholder="0"
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">
-                {t.sales.paymentMethod}
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => {
-                  const next = e.target.value as PaymentMethod;
-                  setPaymentMethod(next);
-                  setPaidTouched(false);
-                }}
-                className="w-full px-3 py-2 text-sm glass-input rounded-xl"
-              >
-                <option value="cash">{bn ? 'নগদ (Cash)' : 'Cash'}</option>
-                <option value="bkash">{bn ? 'বিকাশ (bKash)' : 'bKash'}</option>
-                <option value="nagad">{bn ? 'নগদ অ্যাপ (Nagad)' : 'Nagad'}</option>
-                <option value="card">{bn ? 'কার্ড (Card)' : 'Card'}</option>
-                <option value="bank">{bn ? 'ব্যাংক (Bank)' : 'Bank transfer'}</option>
-                <option value="due">{bn ? 'বাকি (Due)' : 'Due / credit'}</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">
-                {bn ? 'জমা / পরিশোধিত' : 'Paid amount'}
-              </label>
-              <input
-                type="number"
-                min="0"
-                max={grandTotal}
-                step="0.01"
-                value={paidTouched ? paidInput : String(effectivePaid)}
-                onChange={(e) => {
-                  setPaidTouched(true);
-                  setPaidInput(e.target.value);
-                }}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl"
-              />
-            </div>
-          </div>
-
-          {/* Live Totals Summary */}
-          <div className="glass-panel-subtle rounded-xl p-4 space-y-1.5 text-sm">
-            <div className="flex justify-between text-[#4B5563]">
-              <span>{bn ? 'সাবটোটাল' : 'Subtotal'}</span>
-              <span className="font-mono tabular-nums">{formatMoney(subtotal, currency)}</span>
-            </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-[#B91C1C] text-xs">
-                <span>{bn ? 'ডিসকাউন্ট' : 'Discount'}</span>
-                <span className="font-mono tabular-nums">-{formatMoney(discountAmount, currency)}</span>
-              </div>
-            )}
-            {transportAmount > 0 && (
-              <div className="flex justify-between text-[#1D4ED8] text-xs">
-                <span>{bn ? 'পরিবহন চার্জ' : 'Transport charge'}</span>
-                <span className="font-mono tabular-nums">+{formatMoney(transportAmount, currency)}</span>
-              </div>
-            )}
-            <div className="flex justify-between font-semibold text-[#111827] pt-1.5 border-t border-border text-base">
-              <span>{bn ? 'সর্বমোট বিল' : 'Grand total'}</span>
-              <span className="font-mono tabular-nums">{formatMoney(grandTotal, currency)}</span>
-            </div>
-            <div className="flex justify-between text-xs pt-1">
-              <span className="text-[#15803D]">{bn ? 'পরিশোধিত' : 'Paid now'}</span>
-              <span className="font-mono font-semibold tabular-nums text-[#15803D]">
-                {formatMoney(effectivePaid, currency)}
-              </span>
-            </div>
-            <div className="flex justify-between text-xs">
-              <span className="text-[#B45309]">{bn ? 'এই বিলের বাকি' : 'Invoice due'}</span>
-              <span className="font-mono font-semibold tabular-nums text-[#B45309]">
-                {formatMoney(invoiceDue, currency)}
-              </span>
-            </div>
-            {selectedCustomerId && selectedCustomerPrevDue > 0 && (
-              <div className="flex justify-between text-xs pt-1 border-t border-border">
-                <span className="font-medium text-[#B91C1C]">
-                  {bn ? 'মোট বাকি (পূর্বের + এই বিল)' : 'Total customer due (prev + invoice)'}
-                </span>
-                <span className="font-mono font-bold tabular-nums text-[#B91C1C]">
-                  {formatMoney(selectedCustomerPrevDue + invoiceDue, currency)}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#374151] mb-1">{t.inventory.note}</label>
-            <input
-              type="text"
-              maxLength={240}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={bn ? 'ঐচ্ছিক নোট লিখুন' : 'Optional invoice note'}
-              className="w-full px-3 py-2 text-sm glass-input rounded-xl"
-            />
-          </div>
-
-          <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium glass-btn-secondary rounded-xl whitespace-nowrap shrink-0"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void submitSale('draft')}
-              className="px-4 py-2 text-sm font-medium text-[#6D28D9] bg-[#F5F3FF]/90 border border-[#DDD6FE] rounded-xl hover:bg-[#EDE9FE] disabled:opacity-60 whitespace-nowrap shrink-0"
-            >
-              {bn ? 'খসড়া রাখুন' : 'Save draft'}
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 text-sm font-medium glass-btn-primary rounded-xl disabled:opacity-60 whitespace-nowrap shrink-0"
-            >
-              {saving ? t.common.saving : bn ? 'সম্পন্ন করুন' : 'Complete sale'}
-            </button>
           </div>
         </form>
       </Modal>
